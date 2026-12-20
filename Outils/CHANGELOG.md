@@ -1,6 +1,43 @@
-# Journal des modifications — Spotify Portable
+# Journal des modifications - Spotify Portable
 
-## Version 1.2.0 — 20 décembre 2026 (Studio)
+## Version 1.3.0 - 20 décembre 2026 (Studio)
+
+### Confort, fonds vivants et musique locale
+- **Diaporama de fond** (onglet Fonds) : nouveau bloc « Diaporama » avec interrupteur, intervalle
+  (1, 5, 15, 30 ou 60 min), ordre au hasard ou séquentiel, bouton « Fond suivant » et aide
+  contextuelle. Le diaporama ne fait tourner que les 18 photos ; l'image personnelle et les fonds
+  animés restent des choix manuels. Nouveaux réglages `wallRotate`, `wallEvery`, `wallShuffle`
+  (état local, valeurs par défaut : désactivé, 5 min, au hasard), conservés entre les lancements.
+- **Minuteur de sommeil enrichi** (onglet Outils) : durées 15/30/45/60/90/120 min et option
+  « Fondu de fin » (`sleepFade`, activée par défaut) : le volume du lecteur local baisse
+  progressivement pendant les 20 dernières secondes (`fadeVolume`), puis le lecteur local et
+  Spotify sont mis en pause et le volume est restauré. Annuler ou reprogrammer le minuteur
+  restaure immédiatement le volume.
+- **Sauvegarde complète** (onglet Préréglages) : « Télécharger la sauvegarde » exporte en un seul
+  fichier `spotify-portable-sauvegarde-AAAA-MM-JJ.json` les réglages, les préréglages, les
+  playlists locales, le volume/l'aléatoire/la répétition du lecteur et l'image de fond
+  personnelle ; « Restaurer un fichier… » valide et applique ce fichier (nouvelles fonctions
+  `buildBackup`, `sanitizeBackup`, `applyBackup`). Un fichier invalide est refusé avec un message
+  clair ; un préréglage « ancien format » sans playlist ni lecteur reste accepté (valeurs par
+  défaut).
+- **Ma musique** :
+  - tri de la bibliothèque (`recent`, `oldest`, `title`, `artist`, `duration`) mémorisé dans
+    `sp_portable_lib_sort_v1`, avec statistiques « N titres · durée · taille » ;
+  - boutons « Tout lire » et « Aléatoire » sur la bibliothèque ou le résultat filtré ;
+  - glisser-déposer de fichiers audio/vidéo directement dans l'onglet (habillage `sp-drag` +
+    message « Dépose tes fichiers audio ou vidéo ici ») ;
+  - la file de lecture suit l'ordre et le filtre affichés.
+- **Lecteur local** : raccourcis globaux `Ctrl+Alt+Espace` (lecture/pause) et `Ctrl+Alt+←/→`
+  (précédent/suivant), listés dans l'onglet Outils.
+- **Économie d'énergie** : la classe `sp-page-hidden` met en pause les animations CSS des fonds
+  animés, de l'aperçu et du calque d'effets quand la fenêtre Spotify est masquée.
+- **Lanceur / serveur local** : version 1.3.0.0 (`AssemblyInfo.cs`, aide `--help`,
+  `MediaServer.ServerVersion = "1.3"`). Le serveur local 1.2 encore en mémoire est remplacé
+  automatiquement au premier lancement ; aucun changement de format de données.
+- Vérifications : tests unitaires 182/182, tests live 211/211 (non-régression v1.2) + 80/80
+  (nouveautés v1.3), finitions visuelles 10/10.
+
+## Version 1.2.0 - 20 décembre 2026 (Studio)
 
 ### Finitions verre & thèmes d'artistes (même version 1.2)
 - **Thème automatique des profils d'artiste** : sur une page artiste, l'accent et les panneaux

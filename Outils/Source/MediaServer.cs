@@ -196,7 +196,7 @@ namespace SpotifyPortable
 
     internal static class MediaServer
     {
-        private const string ServerVersion = "1.2";
+        private const string ServerVersion = "1.3";
         private const int MaxJsonBody = 65536;
         private const int MaxCoverBytes = 8 * 1024 * 1024;
         private const long MaxImportBytes = 510L * 1024 * 1024;

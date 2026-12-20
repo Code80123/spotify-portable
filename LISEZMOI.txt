@@ -1,4 +1,4 @@
-SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.2)
+SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.3)
 ======================================================
 
 1) LANCER
@@ -25,6 +25,9 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.2)
      (Aura, Vagues, Voiles, Pluie d'étoiles, Rétro 3D, Orbes) + « Aucun » + « Mon image »
      (ta propre photo JPG/PNG/WebP, compressée et stockée sur ce PC).
      Réglages : voile sombre (0 à 70 %), flou du fond (0 à 24 px).
+     DIAPORAMA : change automatiquement de photo parmi les 18 photos, toutes les 1, 5, 15, 30 ou
+     60 min, au hasard ou dans l'ordre ; bouton « Fond suivant ». Ton image personnelle et les
+     fonds animés restent des choix manuels.
    - EFFETS : verre dépoli renforcé des panneaux (0 à 24 px en plus du flou de base), lueur
      d'accent, relief 3D (inclinaison de l'aperçu au pointeur), thème selon l'heure (Océan de
      7 h à 19 h, Nuit sinon), mode Zen (bouton œil dans l'en-tête du panneau ou Ctrl+Alt+Z),
@@ -34,12 +37,17 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.2)
      « Thème des profils d'artistes » (activé par défaut) adapte automatiquement l'accent et les
      panneaux au profil d'artiste visité (Werenoi : jaune/or et trident doré sur son bandeau ;
      les autres artistes ont une palette déterministe tirée de leur nom).
-   - OUTILS : minuteur de sommeil (15/30/45/60 min ou Arrêter ; pastille flottante « Pause
-     dans … » près du bouton Personnaliser et rappel dans l'en-tête du panneau, mise en pause
-     automatique, conservé au redémarrage), raccourcis Wrapped / Top Titres, rappel des
-     raccourcis clavier, mémoire & compte.
+   - OUTILS : minuteur de sommeil (15/30/45/60/90/120 min ou Arrêter ; pastille flottante
+     « Pause dans … » près du bouton Personnaliser et rappel dans l'en-tête du panneau, mise en
+     pause automatique, conservé au redémarrage). « Fondu de fin » (activé par défaut) baisse
+     progressivement le volume du lecteur local pendant les 20 dernières secondes avant la pause.
+     Raccourcis lecteur local : Ctrl+Alt+Espace (lecture/pause), Ctrl+Alt+←/→ (précédent/suivant).
+     Raccourcis Wrapped / Top Titres, rappel des raccourcis clavier, mémoire & compte.
    - PRÉRÉGLAGES : jusqu'à 40 looks complets (thème, fond, accent, opacité, effets, options,
      accueil épuré détaillé), à appliquer, supprimer, exporter et importer en JSON.
+     SAUVEGARDE COMPLÈTE : « Télécharger la sauvegarde » exporte en un seul fichier JSON les
+     réglages, préréglages, playlists locales, volume/mode du lecteur et image de fond
+     personnelle ; « Restaurer un fichier… » remplace tout par le contenu de ce fichier.
    - MA MUSIQUE : bibliothèque locale, téléchargements et lecteur intégré (voir section 3).
    Tout s'applique en direct et est conservé pour les prochains lancements.
    Échap ferme le panneau, Tab reste à l'intérieur du panneau.
@@ -55,7 +63,11 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.2)
      proposée par défaut). Une barre de progression affiche l'étape et permet d'annuler.
    - IMPORTER DES FICHIERS : MP3, M4A, MP4, M4V, WebM, OGG, OGA, Opus, WAV, FLAC, AAC, MOV
      (500 Mo max par fichier, plusieurs fichiers à la suite). Le titre vient du nom du fichier,
-     puis se modifie sur chaque morceau.
+     puis se modifie sur chaque morceau. Tu peux aussi glisser-déposer tes fichiers directement
+     dans l'onglet « Ma musique ».
+   - TRI & STATS : la bibliothèque affiche le nombre de titres, la durée totale et la taille des
+     fichiers ; un menu la trie par ajout récent/ancien, titre, artiste ou durée. « Tout lire » et
+     « Aléatoire » lancent la bibliothèque (ou le résultat du filtre) dans l'ordre affiché.
    - TITRE, AUTEUR, POCHETTE : sur chaque morceau de la bibliothèque, le bouton crayon permet de
      changer le titre, l'auteur et la pochette (JPG/PNG/WebP/GIF, 8 Mo max). Les vidéos YouTube
      apportent automatiquement leur titre, leur auteur, leur durée et leur vignette.
@@ -65,6 +77,7 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.2)
      apparaît au-dessus de la barre Spotify : lecture/pause, précédent/suivant, aléatoire,
      répétition (file / titre), volume, barre de progression cliquable, arrêt. Il lance Spotify en
      pause quand il démarre ; un clic sur Lecture/Pause de Spotify met le lecteur local en pause.
+     Raccourcis : Ctrl+Alt+Espace (lecture/pause), Ctrl+Alt+←/→ (précédent/suivant).
      Les touches multimédia (casque/clavier) sont prises en charge quand le système le permet.
      Le Chromium de Spotify ne décode pas l'AAC/H.264 : les M4A/MP4 téléchargés ou importés sont
      donc convertis à la demande en cache MP3 (dans Data\LocalMusic\cache) pour la lecture, sans

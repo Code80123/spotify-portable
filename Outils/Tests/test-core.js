@@ -259,5 +259,70 @@ eq(many.playlists.length, 60, 'sanitizePlaylists : 60 playlists maximum');
 const manyTracks = core.sanitizePlaylists({ playlists: [{ id: 'p1', name: 'P', trackIds: Array.from({ length: 600 }, (_, i) => 't' + i) }] });
 eq(manyTracks.playlists[0].trackIds.length, 500, 'sanitizePlaylists : 500 titres maximum par playlist');
 
+/* v1.3 : diaporama */
+eq(core.clampWallEvery(0), 1, 'clampWallEvery min');
+eq(core.clampWallEvery(5), 5, 'clampWallEvery 5');
+eq(core.clampWallEvery('30'), 30, 'clampWallEvery chaine');
+eq(core.clampWallEvery(999), 120, 'clampWallEvery max');
+eq(core.clampWallEvery('abc'), 5, 'clampWallEvery defaut');
+
+/* v1.3 : fondu du minuteur */
+eq(core.fadeVolume(1, 20000, 20000), 1, 'fadeVolume debut');
+eq(core.fadeVolume(1, 10000, 20000), 0.5, 'fadeVolume milieu');
+eq(core.fadeVolume(0.8, 5000, 20000), 0.2, 'fadeVolume 5 s');
+eq(core.fadeVolume(0.8, 0, 20000), 0, 'fadeVolume fin');
+eq(core.fadeVolume(0.8, -5, 20000), 0, 'fadeVolume negatif');
+eq(core.fadeVolume(2, 20000, 20000), 1, 'fadeVolume volume borne');
+
+/* v1.3 : durees et tailles */
+eq(core.fmtTotalDuration(0), '0 s', 'fmtTotalDuration 0');
+eq(core.fmtTotalDuration(59), '59 s', 'fmtTotalDuration 59 s');
+eq(core.fmtTotalDuration(60), '1 min', 'fmtTotalDuration 1 min');
+eq(core.fmtTotalDuration(3660), '1 h 01', 'fmtTotalDuration 1 h 01');
+eq(core.fmtTotalDuration(7200), '2 h 00', 'fmtTotalDuration 2 h 00');
+eq(core.fmtSize(0), '0 o', 'fmtSize 0');
+eq(core.fmtSize(1024), '1 Ko', 'fmtSize Ko');
+eq(core.fmtSize(1048576), '1 Mo', 'fmtSize Mo');
+eq(core.fmtSize(1610612736), '1,5 Go', 'fmtSize Go');
+
+/* v1.3 : tri de la bibliotheque */
+eq(core.normalizeSort('inconnu'), 'recent', 'normalizeSort inconnu');
+eq(core.normalizeSort('title'), 'title', 'normalizeSort title');
+const sortable = [
+  { id: 'a', title: 'Bravo', artist: 'Zoe', duration: 200, addedAt: 100 },
+  { id: 'b', title: 'Alpha', artist: 'Yann', duration: 90, addedAt: 300 },
+  { id: 'c', title: 'Charlie', artist: 'Ana', duration: 120, addedAt: 200 }
+];
+eq(core.sortTracks(sortable, 'recent').map(t => t.id), ['b', 'c', 'a'], 'sortTracks recent');
+eq(core.sortTracks(sortable, 'oldest').map(t => t.id), ['a', 'c', 'b'], 'sortTracks ancien');
+eq(core.sortTracks(sortable, 'title').map(t => t.id), ['b', 'a', 'c'], 'sortTracks titre');
+eq(core.sortTracks(sortable, 'artist').map(t => t.id), ['c', 'b', 'a'], 'sortTracks artiste');
+eq(core.sortTracks(sortable, 'duration').map(t => t.id), ['b', 'c', 'a'], 'sortTracks duree');
+eq(core.sortTracks(null, 'title'), [], 'sortTracks null');
+eq(core.libraryStats(sortable), { count: 3, duration: 410, size: 0 }, 'libraryStats totaux');
+eq(core.libraryStats(null), { count: 0, duration: 0, size: 0 }, 'libraryStats null');
+
+/* v1.3 : sauvegarde complete */
+eq(core.sanitizeBackup(null), null, 'sanitizeBackup null');
+eq(core.sanitizeBackup({ app: 'autre' }), null, 'sanitizeBackup mauvaise app');
+const bak = core.sanitizeBackup({
+  app: 'spotify-portable',
+  state: { pseudo: 'Alex', accent: '#FF6BB5', wallpaper: 'lac', wallRotate: true, wallEvery: 15, sleepFade: false },
+  presets: [{ name: 'Soir', settings: { accent: '#1ED760', wallpaper: 'nuit' } }, { name: '' }],
+  playlists: { playlists: [{ id: 'p1', name: 'Mix', trackIds: ['t1'] }] },
+  player: { volume: 2, shuffle: true, repeat: 'one' },
+  customWallpaper: 'data:image/png;base64,AAAA'
+});
+eq(bak.state.pseudo, 'Alex', 'backup pseudo');
+eq(bak.state.accent, '#ff6bb5', 'backup accent normalise');
+eq([bak.state.wallRotate, bak.state.wallEvery, bak.state.sleepFade], [true, 15, false], 'backup diaporama + fondu');
+eq(bak.presets.length, 1, 'backup prereglages valides');
+eq(bak.presets[0].name, 'Soir', 'backup nom prereglage');
+eq(bak.playlists.playlists.length, 1, 'backup playlist');
+eq(bak.player, { volume: 1, shuffle: true, repeat: 'one' }, 'backup lecteur borne');
+eq(bak.customWallpaper, 'data:image/png;base64,AAAA', 'backup image perso');
+eq(core.sanitizeBackup({ app: 'spotify-portable', player: { volume: 'abc', repeat: 'x' } }).player, { volume: 0.8, shuffle: false, repeat: 'off' }, 'backup lecteur defaut');
+eq(core.sanitizeBackup({ app: 'spotify-portable', customWallpaper: 'javascript:alert(1)' }).customWallpaper, null, 'backup image invalide');
+
 console.log(passed + ' test(s) réussi(s), ' + failed + ' échec(s).');
 process.exit(failed ? 1 : 0);

@@ -1719,6 +1719,41 @@ html:not(.sp-tilt) .sp-stage-float { transform: none; transition: none; }
   .sp-mp-opt { display: none; }
 }
 
+/* ---------- v1.3 : diaporama, sauvegarde, bibliothèque ---------- */
+.sp-rotate-grid { align-items: end; }
+.sp-rotate-shuffle {
+  height: 40px; padding: 0 12px; border-radius: 12px;
+  background: rgba(0, 0, 0, .2); border: 1px solid rgba(255, 255, 255, .085);
+}
+.sp-lib-tools { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.sp-lib-tools .sp-input { flex: 1 1 auto; }
+.sp-lib-tools .sp-lib-sort { flex: 0 0 46%; width: 46%; }
+.sp-lib-actions { gap: 8px; }
+.sp-block-head .sp-count { max-width: 66%; overflow: hidden; text-overflow: ellipsis; }
+
+/* Dépôt de fichiers dans « Ma musique » */
+.sp-tabpanel[data-sp-tabpanel="music"] { position: relative; }
+.sp-tabpanel.sp-drag { outline: 2px dashed rgba(var(--sp-accent-rgb), .85); outline-offset: -6px; border-radius: 18px; }
+.sp-tabpanel.sp-drag::after {
+  content: "Dépose tes fichiers audio ou vidéo ici";
+  position: absolute; inset: 8px; z-index: 6; display: grid; place-items: center;
+  border-radius: 14px; pointer-events: none;
+  background: rgba(5, 5, 8, .72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  color: var(--st-text); font-size: 13px; font-weight: 700; letter-spacing: .01em;
+  box-shadow: inset 0 0 0 1px rgba(var(--sp-accent-rgb), .35);
+}
+
+/* Coupe les animations plein écran quand la fenêtre est masquée (batterie). */
+html.sp-page-hidden #sp-fx-layer,
+html.sp-page-hidden #sp-fx-layer::before,
+html.sp-page-hidden #sp-fx-layer::after,
+html.sp-page-hidden body::before,
+html.sp-page-hidden .sp-stage-bg,
+html.sp-page-hidden .sp-stage-float,
+html.sp-page-hidden .sp-stage-card {
+  animation-play-state: paused !important;
+}
+
 /* Anneaux de focus visibles au clavier */
 #sp-panel button:focus-visible,
 #sp-panel select:focus-visible,

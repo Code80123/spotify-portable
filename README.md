@@ -1,8 +1,9 @@
-# Spotify Portable — Studio v1.2
+# Spotify Portable — Studio v1.3
 
 Interface personnalisée pour Spotify sur Windows : verre dépoli permanent, fonds d'écran photo et animés,
-panneau « Personnaliser » en 6 onglets, thèmes automatiques (heure, profils d'artiste), minuteur de sommeil,
-mode Zen, préréglages et bibliothèque musicale locale (« Ma musique »).
+panneau « Personnaliser » en 6 onglets, thèmes automatiques (heure, profils d'artiste), diaporama de fond,
+minuteur de sommeil avec fondu, mode Zen, préréglages, sauvegarde complète et bibliothèque musicale locale
+(« Ma musique »).
 
 > Tout reste sur l'ordinateur : aucun réglage, historique ou fichier n'est envoyé ailleurs.
 > Les seuls accès Internet sont les téléchargements YouTube / recherches demandés dans « Ma musique ».
@@ -11,17 +12,36 @@ mode Zen, préréglages et bibliothèque musicale locale (« Ma musique »).
 
 Les binaires complets sont publiés dans les **assets de la release GitHub** (le dépôt Git reste léger et ne versionne pas `App/`, `Bin/`, `Data/` ni les exécutables) :
 
-- **Version portable complète — ZIP** : `Spotify-Portable-Studio-v1.2-complet.zip`
-  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.2-complet.zip>
-- **Version portable complète — EXE auto-extractible** : `Spotify-Portable-Studio-v1.2-complet.exe`
-  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.2-complet.exe>
+- **Version portable complète — ZIP** : `Spotify-Portable-Studio-v1.3-complet.zip`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.3-complet.zip>
+- **Version portable complète — EXE auto-extractible** : `Spotify-Portable-Studio-v1.3-complet.exe`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.3-complet.exe>
 - **Lanceur seul** : `Spotify-Portable.exe` (uniquement si tu disposes déjà de `App/` et `Bin/`)
   <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable.exe>
+- **Empreintes SHA-256** : `SHA256SUMS.txt`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/SHA256SUMS.txt>
 
 Le paquet complet contient **Spotify (`App/`) et ses dépendances (`Bin/`)** : il fonctionne de façon
 autonome, **sans installer le Spotify « basique »** sur le PC. Décompresse le ZIP (ou lance l'EXE
 auto-extractible), puis double-clique sur `Spotify Portable.exe`. Aucune donnée de session, aucun cache
 et aucun historique ne sont inclus : le dossier `Data/` du paquet ne contient que `portable.ini`.
+
+## Nouveautés de la version 1.3
+
+- **Diaporama de fond** : changement automatique parmi les 18 photos (toutes les 1, 5, 15, 30 ou 60 min,
+  au hasard ou dans l'ordre), bouton « Fond suivant » ; l'image personnelle et les fonds animés restent
+  des choix manuels.
+- **Minuteur de sommeil enrichi** : durées 15/30/45/60/90/120 min et **fondu progressif de 20 s** sur le
+  lecteur local avant la mise en pause (Spotify est mis en pause à l'échéance).
+- **Sauvegarde complète** (onglet Préréglages) : un seul fichier JSON à télécharger / restaurer avec les
+  réglages, préréglages, playlists locales, volume du lecteur et image de fond personnelle.
+- **Ma musique** : tri de la bibliothèque (ajout récent/ancien, titre, artiste, durée), statistiques
+  (nombre de titres, durée totale, taille), boutons « Tout lire » et « Aléatoire », **glisser-déposer**
+  des fichiers audio/vidéo directement dans l'onglet.
+- **Lecteur local** : raccourcis `Ctrl+Alt+Espace` (lecture/pause) et `Ctrl+Alt+←/→` (précédent/suivant).
+- **Économie d'énergie** : les animations du fond et de l'aperçu sont mises en pause quand la fenêtre
+  Spotify est masquée.
+- Lanceur et serveur local passés en version 1.3 (aucun changement de dossier de données).
 
 ## Aperçu des fonctions
 
@@ -30,17 +50,23 @@ et aucun historique ne sont inclus : le dossier `Data/` du paquet ne contient qu
 - **Apparence** : 8 thèmes (Soir, Nuit, Aurore, Océan, Forêt, Ambre, Mono, Noir), 8 accents + couleur
   personnalisée, pseudo, opacité des panneaux (25–100 %), thème selon l'heure (Océan 7 h–19 h, Nuit sinon).
 - **Fonds** : 18 photos + 6 fonds animés CSS (Aura, Vagues, Voiles, Pluie d'étoiles, Rétro 3D, Orbes)
-  + « Aucun » + image personnelle, voile sombre, flou du fond.
+  + « Aucun » + image personnelle, voile sombre, flou du fond, **diaporama automatique** (intervalle et
+  ordre aléatoire ou séquentiel) avec bouton « Fond suivant ».
 - **Effets** : verre dépoli renforcé, lueur d'accent, relief 3D au pointeur, **thème automatique des
   profils d'artiste** (Werenoi : jaune/or et trident doré ; palette déterministe pour les autres artistes),
   mode Zen (`Ctrl+Alt+Z`), accueil épuré granulaire, masquage des Canvas, mode compact, animations réduites.
-- **Outils** : minuteur de sommeil (15/30/45/60 min) avec pastille flottante, raccourcis Wrapped / Top Titres
-  de l'année, rappel des raccourcis, mémoire & compte.
-- **Préréglages** : jusqu'à 40 looks complets, export/import JSON.
-- **Ma musique** : import de fichiers locaux, téléchargements YouTube (yt-dlp) en M4A / MP3 / MP4, édition des
-  titres/auteurs/pochettes, playlists locales, lecteur intégré avec mini-lecteur flottant.
-- **Lanceur C#** : démarre Spotify avec un profil portable (`Data\`), applique la personnalisation,
+- **Outils** : minuteur de sommeil (15/30/45/60/90/120 min) avec **fondu de 20 s** sur le lecteur local et
+  pastille flottante, raccourcis Wrapped / Top Titres de l'année, rappel des raccourcis (dont
+  `Ctrl+Alt+Espace` et `Ctrl+Alt+←/→` pour le lecteur local), mémoire & compte.
+- **Préréglages** : jusqu'à 40 looks complets, export/import JSON, **sauvegarde complète** (réglages,
+  préréglages, playlists, lecteur et image personnelle) en un fichier JSON.
+- **Ma musique** : import de fichiers locaux (bouton ou **glisser-déposer**), téléchargements YouTube
+  (yt-dlp) en M4A / MP3 / MP4, édition des titres/auteurs/pochettes, **tri et statistiques** de la
+  bibliothèque, « Tout lire » / « Aléatoire », playlists locales, lecteur intégré avec mini-lecteur flottant.
+- **Lanceur C# (v1.3)** : démarre Spotify avec un profil portable (`Data\`), applique la personnalisation,
   gère la mémoire et lance le serveur local « Ma musique » (`127.0.0.1`).
+- **Tests** : 182 tests unitaires (`node Outils/Tests/test-core.js`) et 291 tests live (211 de non-régression
+  v1.2 + 80 pour la v1.3).
 
 ## Contenu du dépôt
 

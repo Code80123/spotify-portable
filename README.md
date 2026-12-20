@@ -7,6 +7,22 @@ mode Zen, préréglages et bibliothèque musicale locale (« Ma musique »).
 > Tout reste sur l'ordinateur : aucun réglage, historique ou fichier n'est envoyé ailleurs.
 > Les seuls accès Internet sont les téléchargements YouTube / recherches demandés dans « Ma musique ».
 
+## Téléchargement
+
+Les binaires complets sont publiés dans les **assets de la release GitHub** (le dépôt Git reste léger et ne versionne pas `App/`, `Bin/`, `Data/` ni les exécutables) :
+
+- **Version portable complète — ZIP** : `Spotify-Portable-Studio-v1.2-complet.zip`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.2-complet.zip>
+- **Version portable complète — EXE auto-extractible** : `Spotify-Portable-Studio-v1.2-complet.exe`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.2-complet.exe>
+- **Lanceur seul** : `Spotify-Portable.exe` (uniquement si tu disposes déjà de `App/` et `Bin/`)
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable.exe>
+
+Le paquet complet contient **Spotify (`App/`) et ses dépendances (`Bin/`)** : il fonctionne de façon
+autonome, **sans installer le Spotify « basique »** sur le PC. Décompresse le ZIP (ou lance l'EXE
+auto-extractible), puis double-clique sur `Spotify Portable.exe`. Aucune donnée de session, aucun cache
+et aucun historique ne sont inclus : le dossier `Data/` du paquet ne contient que `portable.ini`.
+
 ## Aperçu des fonctions
 
 - **Panneau « Personnaliser »** en 6 onglets (Apparence, Fonds, Effets, Outils, Préréglages, Ma musique),
@@ -39,17 +55,18 @@ mode Zen, préréglages et bibliothèque musicale locale (« Ma musique »).
 | `Outils/CHANGELOG.md` | Historique détaillé des versions |
 | `LISEZMOI.txt` | Mode d'emploi complet de la version portable |
 
-## Ce qui n'est pas dans le dépôt
+## Ce qui n'est pas dans le dépôt Git
 
-Pour des raisons de taille et de licence, le dépôt ne contient pas :
+Pour garder le dépôt léger, le dépôt Git ne contient pas :
 
 - `App/` : l'application Spotify officielle et ses fichiers (`xpui.spa`, etc.) ;
 - `Bin/` : `PortableHook.dll`, `yt-dlp.exe`, `ffmpeg.exe` ;
 - `Data/` : profil, cache, session et réglages locaux (`portable.ini`, `LocalMusic/`) ;
 - les exécutables compilés (`Spotify Portable.exe`, sauvegardes `Outils/Backups/`).
 
-Pour reconstruire une version portable complète, il faut disposer de l'application Spotify, compiler
-`Outils/Source/Launcher.cs` (avec `MediaServer.cs`, `AssemblyInfo.cs`, cible .NET Framework 4) puis lancer
-`Outils/AppliquerPersonnalisation.py` pour intégrer `Personnalisation/` dans `App/Apps/xpui.spa`.
-
-Les tests unitaires (`node Outils/Tests/test-core.js`) fonctionnent tels quels avec le dépôt.
+Ces fichiers sont fournis dans les **assets de la release** (ZIP complet + EXE auto-extractible).
+Le paquet complet est autonome : il embarque le client Spotify et ne nécessite **aucune installation
+de Spotify** sur le PC. Pour reconstruire soi-même une version portable complète, il faut disposer de
+l'application Spotify, compiler `Outils/Source/Launcher.cs` (avec `MediaServer.cs`, `AssemblyInfo.cs`,
+cible .NET Framework 4) puis lancer `Outils/AppliquerPersonnalisation.py` pour intégrer
+`Personnalisation/` dans `App/Apps/xpui.spa`.

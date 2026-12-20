@@ -1,0 +1,19 @@
+# Application Spotify et binaires lourds / non redistribuables
+/App/
+/Bin/
+/Data/
+/Outils/Backups/
+*.exe
+*.dll
+*.spa
+*.pdb
+*.obj
+
+# Caches et divers
+__pycache__/
+*.pyc
+*.log
+*.tmp
+*.bak
+Thumbs.db
+desktop.ini

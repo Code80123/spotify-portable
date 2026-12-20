@@ -1,0 +1,174 @@
+# Journal des modifications — Spotify Portable
+
+## Version 1.2.0 — 20 décembre 2026 (Studio)
+
+### Finitions verre & thèmes d'artistes (même version 1.2)
+- **Thème automatique des profils d'artiste** : sur une page artiste, l'accent et les panneaux
+  s'adaptent au nom de l'artiste (palette déterministe sur 8 teintes). **Werenoi** a droit à un
+  thème jaune/or avec un grand trident doré animé sur son bandeau. Nouvelle option « Thème des
+  profils d'artistes » dans l'onglet Effets (activée par défaut, `artistTheme`), conservée dans
+  l'état et les préréglages. Hors page artiste, le thème choisi par l'utilisateur revient.
+- **En-têtes de pages album / playlist** : suppression des coins arrondis et de la découpe
+  (`overflow: hidden`) du premier enfant qui coupaient le haut du bandeau ; le haut reste arrondi
+  par le conteneur principal.
+- **Panneau « Personnaliser »** : descendu à 44 px du haut (au lieu de 12 px) pour que ses boutons
+  œil (Zen) et fermer ne chevauchent plus les boutons de fenêtre réduire / agrandir / fermer.
+- **Bibliothèque** : barre de défilement overlay masquée dans la colonne de gauche (le défilement
+  souris / clavier reste actif) : plus de barre qui apparaît et « bouge » sur le verre.
+- Vérifications : tests unitaires 140/140, tests live 211/211, tests API 21/21.
+
+### Application (interface injectée : `Personnalisation\portable.js`, `portable.css`)
+- **Refonte visuelle « Studio · v1.2 »** : panneau `Personnaliser` repensé en 6 onglets
+  (Apparence, Fonds, Effets, Outils, Préréglages, Ma musique), en-tête de marque, indicateur
+  d'onglet animé, navigation clavier ARIA (flèches, Début/Fin), bouton flottant en pastille qui
+  s'étend, cartes et listes restylées, focus visibles. Voir aussi « Refonte verre » ci-dessous.
+- **Scène 3D d'aperçu** (onglet Apparence) : mini-interface reflétant le thème, le fond, l'accent et
+  le pseudo, avec inclinaison au pointeur (variables CSS `--rx/--ry/--mx/--my`).
+- **18 fonds photo** (10 nouveaux : Forêt, Lac, Sommet, Nébuleuse, Néon, Kyoto, Sakura,
+  Aurore boréale, Houle, Encre) et **6 fonds animés CSS** : Aura, Vagues, Voiles,
+  Pluie d'étoiles (calque `#sp-fx-layer` : étoiles + étoile filante), Rétro 3D (grille en
+  perspective), Orbes (bulles lumineuses). Tous figés par « Animations réduites ».
+- **Nouveaux effets visuels** : voile sombre du fond (0–70 %), flou du fond (0–24 px), verre dépoli
+  des panneaux (0–24 px), lueur d'accent, relief 3D (accueil + aperçu). Intégrés à l'état,
+  aux préréglages (avec bornes et valeurs par défaut) et aux classes `sp-has-glass`, `sp-glow`,
+  `sp-tilt`.
+- **Ma musique** : nouvel onglet complet avec
+  - ajout par URL (YouTube, YouTube Music, SoundCloud, Vimeo, DailyMotion, Twitch, Bandcamp, tout
+    lien http(s) géré par yt-dlp) ou par simple nom (recherche `ytsearch1:`), 7 formats :
+    Audio M4A, MP3 192/320 kbps, MP4 360/480/720/1080p, option playlist entière, titre/auteur
+    personnalisés, playlist cible, barre de progression (étape + %), annulation ;
+  - import de fichiers locaux (MP3, M4A, MP4, M4V, WebM, OGG, OGA, Opus, WAV, FLAC, AAC, MOV) ;
+  - bibliothèque locale avec filtre, édition du titre, de l'auteur et de la pochette, suppression
+    confirmée ;
+  - playlists locales (60 max, 500 titres max) : création, renommage, suppression, ajout/retrait,
+    réordonnancement, lecture et lecture aléatoire ;
+  - lecteur intégré avec mini-lecteur flottant `#sp-mp` (lecture/pause, précédent/suivant,
+    aléatoire, répétition file/titre, volume, seek, arrêt), reprise du dernier morceau en pause,
+    MediaSession (titre/auteur/pochette), mise en pause automatique de Spotify au démarrage du
+    lecteur local et pause du lecteur local si on relance Spotify.
+- Minuteur de sommeil : pastille supplémentaire dans l'en-tête du panneau.
+- API de test : `SP_PortableCore` (version `1.2`) enrichie (bornes d'effets, formats, saisie
+  musique, playlists) et `SP_Portable.media/player/...`.
+
+### Refonte verre (même version 1.2, itération de fin)
+- **Bandeau d'accueil supprimé** : plus de « hero » injecté sur la page d'accueil ; l'accueil
+  Spotify reste natif et épuré. Wrapped / Top Titres restent dans l'onglet Outils, le mode Zen
+  a son bouton œil dans l'en-tête du panneau (et `Ctrl+Alt+Z`), le minuteur de sommeil affiche
+  une pastille flottante cliquable « Pause dans … » près du bouton Personnaliser.
+- **Plus de transparence partout** : bibliothèque, accueil, colonne de droite et barre de lecture
+  sont translucides en permanence (flou de verre 28 px + saturation ; à 50 % le réglage donne
+  un alpha de 0,35 au lieu de 0,50). Le conteneur opaque de la colonne de droite est neutralisé,
+  le voile coloré du haut de l'accueil est remplacé par une teinte d'accent translucide, les
+  cartes, raccourcis, listes de pistes, recherche, menus contextuels et popovers passent en verre.
+- **Interface Studio redessinée** : panneau 478 px en verre dépoli, en-tête avec badge « Studio »,
+  barre d'onglets segmentée et surbrillance coulissante, blocs de réglages en cartes de verre,
+  champs, boutons, curseurs et interrupteurs redessinés, scène 3D retravaillée (orbes flottants,
+  reflet, ombres), tuiles de fonds avec badge « ANIM », aperçu du fond repensé, section
+  « Ma musique » et mini-lecteur `#sp-mp` en verre, bouton flottant et pastille de sommeil stylés.
+- **Annulation de téléchargement fiabilisée** (serveur local) : yt-dlp (PyInstaller) lance un
+  processus enfant qui poursuivait le téléchargement et gardait les fichiers ouverts ; l'annulation
+  tue désormais tout l'arbre de processus (`taskkill /T /F`), le dossier `tmp` est nettoyé
+  immédiatement. Lanceur recompilé (toujours 1.2.0.0), aucun changement côté interface.
+- Vérifications : tests unitaires 125/125, tests live 211/211, tests API 21/21.
+
+### Serveur local « Ma musique » (`Outils\Source\MediaServer.cs`, intégré au lanceur)
+- Processus caché `--media-server` (mutex par dossier portable, état `Data\LocalMusic\server.json`
+  avec port, jeton aléatoire, version et PID), réutilisé entre deux lancements, remplacé
+  automatiquement si sa version diffère.
+- Serveur HTTP minimal sur `TcpListener` loopback uniquement (`127.0.0.1`, aucun droit admin),
+  jeton `X-SP-Token` ou `?t=`, CORS + en-têtes « private network », requêtes `Range` (206/416)
+  pour la lecture audio/vidéo.
+- Routes : `/ping`, `/library`, `/import`, `/add-url`, `/job/<id>`, `/job/<id>/cancel`, `/media/<id>`,
+  `/cover/<id>`, `POST /track/<id>`, `POST /track/<id>/cover`, `DELETE /track/<id>`.
+- Téléchargements yt-dlp (`Bin\yt-dlp.exe`) : M4A, MP3 192/320, MP4 360/480/720/1080, playlists,
+  recherche, métadonnées + vignette automatiques (`--write-info-json --write-thumbnail`),
+  progression en direct, annulation avec nettoyage du dossier temporaire.
+- **ffmpeg embarqué** (`Bin\ffmpeg.exe`, build essentials 9.1) : nécessaire aux MP3, à l'assemblage
+  vidéo+audio des MP4 et à la lecture des M4A/MP4. Le Chromium de Spotify ne décodant ni l'AAC ni
+  le H.264, ces fichiers sont convertis à la demande en cache MP3 (`Data\LocalMusic\cache`) pour
+  le lecteur intégré, sans modifier le fichier d'origine.
+- Durée des fichiers importés lue via ffmpeg ; pochettes validées par signature (JPG/PNG/WebP/GIF,
+  SVG refusé) ; titres/auteurs nettoyés et bornés côté serveur.
+- `portable/config.js` contient désormais `mediaPort` et `mediaToken`.
+
+### Lanceur (`Spotify Portable.exe` 1.2.0.0, sources `Outils\Source\Launcher.cs` + `MediaServer.cs`)
+- Démarre/réutilise le serveur local avant de lancer Spotify et transmet port + jeton dans
+  `portable/config.js` ; `--help` mis à jour.
+- Liste des fonds du lanceur étendue aux 18 photos + 6 fonds animés (25 entrées avec « Aucun »).
+
+### Outils (`Outils\`)
+- `Bin\yt-dlp.exe` (2026.12.12) et `Bin\ffmpeg.exe` (9.1 essentials) ajoutés ; notice
+  `Bin\LISEZMOI-Bin.txt`.
+- `Tests\test-core.js` : 125 tests unitaires (effets, 24 fonds, préréglages, Ma musique, playlists).
+- `AppliquerPersonnalisation.py` : configuration par défaut avec `mediaPort`/`mediaToken`.
+- `LISEZMOI.txt` réécrit pour la version 1.2 et ce journal.
+
+### Vérifications effectuées
+- Tests unitaires : 125/125 réussis.
+- Tests fonctionnels live (`--dev`, CDP 9223) : 211/211 réussis (onglets/ARIA/clavier, scène 3D,
+  effets et jauge des curseurs, transparence des panneaux + flou permanent, 18 photos + 6 fonds animés
+  + animations réduites, préréglages avec effets, minuteur + pastille flottante + bouton Zen, accueil
+  épuré, serveur local, import WAV, édition
+  titre/auteur, pochette, playlists, lecteur local + mini-lecteur + pause croisée Spotify,
+  téléchargement YouTube M4A (titre/auteur/playlist) et recherche MP4 360p, cache MP3 de lecture,
+  annulation + nettoyage, suppression, restauration de l'état).
+- API serveur : 21/21 tests (ping/jeton/CORS, import, Range, pochettes, édition, suppression).
+- Limite connue : binaires non signés (aucun certificat disponible), comme précédemment.
+
+## Version 1.1.0 — 20 décembre 2026
+
+### Application (interface injectée : `Personnalisation\portable.js`, `portable.css`)
+- **Nouveaux fonds animés « Aura » et « Vagues »** : dégradés animés en CSS (`body::before`),
+  coupés automatiquement si « Animations réduites » est actif ou si le système le demande.
+- **Préréglages** : enregistrer jusqu'à 40 combinaisons de réglages (thème, fond, accent, opacité,
+  options, accueil épuré détaillé…), les appliquer, les supprimer, les exporter/importer en JSON
+  (stockage local `sp_portable_presets_v1`).
+- **Minuteur de sommeil** : 15 / 30 / 45 / 60 min ou Arrêter, compte à rebours dans le bouton de
+  l'accueil, mise en pause automatique de la lecture à la fin, persistant entre deux lancements
+  (`sp_portable_sleep_v1`).
+- **Mode Zen** : bouton « Zen » dans l'accueil + raccourci global `Ctrl+Alt+Z` ; masque la barre
+  latérale et la colonne de droite pour agrandir la zone principale.
+- **Thème selon l'heure** : Océan de 7 h à 19 h, Nuit le reste du temps ; choisir un thème
+  manuellement désactive ce mode.
+- **Accent personnalisé conservé** : une couleur d'accent choisie à la main n'est plus écrasée
+  quand on change de thème ; sans personnalisation, l'accent suit le thème.
+- **Accueil épuré granulaire** : sous-options pubs, podcasts/livres audio, onboarding, liens
+  d'assistance et légaux (les quatre actives par défaut, comme avant).
+- **Accessibilité** : focus visible, focus placé sur le panneau à l'ouverture puis rendu au bouton
+  flottant, piège de tabulation, fermeture par Échap, `aria-hidden`/`aria-pressed` à jour.
+- **Performances** : filtrage de l'accueil planifié (`requestIdleCallback`, ~1,5 ms par passage),
+  animations réduites respectées (`prefers-reduced-motion`).
+- **Correctifs** : sélection du bouton minuteur du hero, fermeture propre de la zone d'export/import
+  à la fermeture du panneau, image personnelle : 3 paliers de compression (1920/1280/1024 px).
+- API de test exposée : `window.SP_PortableCore` (version `1.1`) et `window.SP_Portable`.
+
+### Lanceur (`Spotify Portable.exe` 1.1.0.0, source dans `Outils\Source\Launcher.cs`)
+- **Synchronisation automatique** de `Personnalisation\` (JS, CSS, `Fonds\`) dans
+  `App\Apps\xpui.spa` à chaque lancement, avec 3 tentatives si le fichier est occupé.
+- **Vie privée** : le script SpotX `checkVersion.js` (qui interrogeait
+  `spotify-ingest-admin.amd64fox1.workers.dev`) est retiré de `index.html` à chaque lancement.
+- **Port de débogage 9223 désactivé par défaut** : activé uniquement avec `--dev`.
+- **Nouvelles options** : `--dev`, `--fresh` (réinitialise la session portable), `--help` détaillé.
+- **Réglages** : les valeurs modifiées dans le lanceur n'écrasent plus que les champs réellement
+  modifiés (instantané `sp_portable_last_base_v1` côté application).
+- **Outils dans la fenêtre de réglages** : « Raccourci Bureau », « Vider le cache… » (caches
+  web/graphiques uniquement, avec confirmation et taille), « Ouvrir le dossier ».
+- **Journal** : rotation de `Data\logs\launcher.log` au-delà de 256 Ko (`launcher.log.old`).
+- Écriture de `portable/config.js` : jusqu'à 15 tentatives (400 ms) au lieu de 3.
+
+### Outils (`Outils\`)
+- `AppliquerPersonnalisation.cmd/.py` : réinjection idempotente de `Personnalisation\` dans
+  `xpui.spa` (conserve `portable/config.js`, sauvegarde dans `Backups\xpui.avant-portable.spa`).
+- `Tests\test-core.js` + `Lancer les tests.cmd` : 54 tests unitaires de la logique (`SP_PortableCore`).
+- `Source\` : `Launcher.cs`, `AssemblyInfo.cs`, `PortableHook.c`, `spotify.ico`.
+- `Backups\` : `Spotify Portable (avant 1.1).exe` et `xpui.avant-portable.spa`.
+- `LISEZMOI.txt` mis à jour (nouvelles fonctions, options, vie privée, retour arrière) et ce journal.
+
+### Vérifications effectuées
+- Tests unitaires : 54/54 réussis.
+- Tests fonctionnels en conditions réelles (instance `--dev`, CDP 9223) : 97/97 réussis
+  (thèmes, accent, thème auto, Zen + raccourci, préréglages + import/export, minuteur, accueil épuré
+  granulaire, fonds animés + animations réduites, focus/Échap, restauration exacte de l'état).
+- Lanceur : fenêtre de réglages, `--help`, `--pseudo`, `--no-launch`, `--fresh` (dossier de test isolé),
+  création de raccourci Bureau, mesure des caches — validés.
+- Limite connue : binaires non signés (aucun certificat disponible), comme précédemment.

@@ -1,0 +1,140 @@
+SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.2)
+======================================================
+
+1) LANCER
+   Double-clique sur « Spotify Portable.exe ».
+   Rien n'est installé : tout reste dans ce dossier (tu peux le déplacer ou le copier).
+   Aucun compte n'est demandé : un simple pseudo suffit. Si une session Spotify existe déjà
+   sur ce PC, elle est reprise automatiquement au premier lancement (connexion à un vrai
+   compte : facultative).
+   Le lanceur démarre aussi automatiquement un petit serveur local (127.0.0.1) pour « Ma musique ».
+   Il reste en arrière-plan tant que le PC ne redémarre pas (processus « Spotify Portable.exe »
+   sans fenêtre, relancé au besoin à chaque démarrage de Spotify).
+
+2) PERSONNALISER — LE STUDIO (dans l'application)
+   Clique sur le bouton flottant « Personnaliser » en bas à droite (pastille aux réglages).
+   L'accueil Spotify reste natif : aucun bandeau n'est injecté sur la page d'accueil.
+   Le panneau est en verre dépoli, et les panneaux Spotify (bibliothèque, accueil, colonne de
+   droite, barre de lecture, menus) sont translucides en permanence pour laisser voir le fond.
+   Le panneau est organisé en 6 onglets (flèches du clavier, Début/Fin, Échap pour fermer) :
+   - APPARENCE : scène 3D d'aperçu (s'incline au pointeur), pseudo, 8 thèmes (Soir, Nuit, Aurore,
+     Océan, Forêt, Ambre, Mono, Noir), 8 palettes d'accent + couleur personnalisée, opacité des
+     panneaux (25 à 100 %, 50 % par défaut ; plus bas = plus transparent).
+   - FONDS : 18 photos (Montagne, Nuit, Brume, Pluie, Aurore, Océan, Dunes, Mono, Forêt, Lac,
+     Sommet, Nébuleuse, Néon, Kyoto, Sakura, Aurore boréale, Houle, Encre) + 6 fonds animés CSS
+     (Aura, Vagues, Voiles, Pluie d'étoiles, Rétro 3D, Orbes) + « Aucun » + « Mon image »
+     (ta propre photo JPG/PNG/WebP, compressée et stockée sur ce PC).
+     Réglages : voile sombre (0 à 70 %), flou du fond (0 à 24 px).
+   - EFFETS : verre dépoli renforcé des panneaux (0 à 24 px en plus du flou de base), lueur
+     d'accent, relief 3D (inclinaison de l'aperçu au pointeur), thème selon l'heure (Océan de
+     7 h à 19 h, Nuit sinon), mode Zen (bouton œil dans l'en-tête du panneau ou Ctrl+Alt+Z),
+     accueil épuré + ses 4 sous-options (pubs/promos, podcasts et livres audio, onboarding,
+     liens légaux), masquer les Canvas, mode compact, animations réduites.
+     Les animations réduites coupent fonds animés, relief 3D et transitions.
+     « Thème des profils d'artistes » (activé par défaut) adapte automatiquement l'accent et les
+     panneaux au profil d'artiste visité (Werenoi : jaune/or et trident doré sur son bandeau ;
+     les autres artistes ont une palette déterministe tirée de leur nom).
+   - OUTILS : minuteur de sommeil (15/30/45/60 min ou Arrêter ; pastille flottante « Pause
+     dans … » près du bouton Personnaliser et rappel dans l'en-tête du panneau, mise en pause
+     automatique, conservé au redémarrage), raccourcis Wrapped / Top Titres, rappel des
+     raccourcis clavier, mémoire & compte.
+   - PRÉRÉGLAGES : jusqu'à 40 looks complets (thème, fond, accent, opacité, effets, options,
+     accueil épuré détaillé), à appliquer, supprimer, exporter et importer en JSON.
+   - MA MUSIQUE : bibliothèque locale, téléchargements et lecteur intégré (voir section 3).
+   Tout s'applique en direct et est conservé pour les prochains lancements.
+   Échap ferme le panneau, Tab reste à l'intérieur du panneau.
+
+3) MA MUSIQUE (bibliothèque locale, YouTube, playlists, lecteur)
+   Tout se passe dans l'onglet « Ma musique » du panneau (et dans le mini-lecteur en bas de l'écran).
+   - AJOUTER PAR URL OU PAR NOM : colle un lien YouTube (ou YouTube Music, SoundCloud, Vimeo,
+     DailyMotion, Twitch, Bandcamp…) ou tape simplement le nom d'un titre (recherche du 1er résultat).
+     Choisis le format : Audio M4A, MP3 192 kbps, MP3 320 kbps, ou Vidéo MP4 360p / 480p / 720p / 1080p.
+     Coche « Tout télécharger si le lien est une playlist » pour une playlist entière.
+     Champs facultatifs « Titre » et « Auteur » pour renommer le morceau dès le téléchargement.
+     « Playlist cible » permet de l'ajouter directement à une playlist (la playlist sélectionnée est
+     proposée par défaut). Une barre de progression affiche l'étape et permet d'annuler.
+   - IMPORTER DES FICHIERS : MP3, M4A, MP4, M4V, WebM, OGG, OGA, Opus, WAV, FLAC, AAC, MOV
+     (500 Mo max par fichier, plusieurs fichiers à la suite). Le titre vient du nom du fichier,
+     puis se modifie sur chaque morceau.
+   - TITRE, AUTEUR, POCHETTE : sur chaque morceau de la bibliothèque, le bouton crayon permet de
+     changer le titre, l'auteur et la pochette (JPG/PNG/WebP/GIF, 8 Mo max). Les vidéos YouTube
+     apportent automatiquement leur titre, leur auteur, leur durée et leur vignette.
+   - PLAYLISTS : crée jusqu'à 60 playlists (500 titres max chacune), renomme-les, supprime-les,
+     ajoute un morceau avec « + », retire-le, réordonne avec les flèches, lis ou lis en aléatoire.
+   - LECTEUR INTÉGRÉ : clique sur un morceau (ou « Lire » sur une playlist). Un mini-lecteur
+     apparaît au-dessus de la barre Spotify : lecture/pause, précédent/suivant, aléatoire,
+     répétition (file / titre), volume, barre de progression cliquable, arrêt. Il lance Spotify en
+     pause quand il démarre ; un clic sur Lecture/Pause de Spotify met le lecteur local en pause.
+     Les touches multimédia (casque/clavier) sont prises en charge quand le système le permet.
+     Le Chromium de Spotify ne décode pas l'AAC/H.264 : les M4A/MP4 téléchargés ou importés sont
+     donc convertis à la demande en cache MP3 (dans Data\LocalMusic\cache) pour la lecture, sans
+     modifier le fichier d'origine.
+   - STOCKAGE : Data\LocalMusic\files (morceaux), covers (pochettes), cache (MP3 de lecture),
+     library.json (index). Les playlists et préférences du lecteur sont dans le stockage local
+     de Spotify (sp_portable_local_playlists_v1, sp_portable_local_player_v1).
+   - SANS RÉSEAU : l'import de fichiers et le lecteur fonctionnent hors ligne ; seuls les
+     téléchargements YouTube nécessitent Internet.
+
+4) RÉGLAGES DU LANCEUR (pseudo, thème, fond, mémoire, outils)
+   Double-clique sur « Reglages Spotify Portable.cmd » (ou lance « Spotify Portable.exe --config »).
+   - Mode économie de mémoire : moins de RAM, sans toucher au son.
+   - Thème, fond (les 24 fonds + « Mon image »), opacité, accent, pseudo, accueil épuré,
+     animations réduites.
+   - OUTILS : « Raccourci Bureau », « Vider le cache… » (caches web/graphiques uniquement, sans
+     toucher aux réglages, préréglages, à la session ni à Data\LocalMusic), « Ouvrir le dossier ».
+   Les réglages modifiés dans le lanceur ne remplacent que les champs que tu as changés :
+   le reste de tes personnalisations dans l'application est conservé.
+
+5) LIGNE DE COMMANDE
+   Spotify Portable.exe --config        Rouvrir les réglages
+   Spotify Portable.exe --pseudo NOM    Changer rapidement de pseudo
+   Spotify Portable.exe --no-launch     Enregistrer les réglages sans lancer Spotify
+   Spotify Portable.exe --fresh         Réinitialiser la session Spotify portable (reconnexion requise)
+   Spotify Portable.exe --dev           Débogage local (port 9223, réservé aux tests, jamais actif par défaut)
+   Spotify Portable.exe --help          Afficher l'aide
+   Les options inconnues sont transmises telles quelles à Spotify.exe.
+
+6) WRAPPED / TOP TITRES DE L'ANNÉE
+   Les boutons « Wrapped AAAA » et « Top Titres AAAA » (onglet Outils) s'adaptent tout seuls à l'année :
+   - à partir de novembre : année en cours (2026, 2027, 2028…) ;
+   - de janvier à octobre : année précédente (celle qui vient de se terminer).
+
+7) DONNÉES ET VIE PRIVÉE
+   Tout reste sur cet ordinateur : aucun réglage, préréglage ou historique n'est envoyé ailleurs.
+   Le script SpotX « checkVersion.js » (qui interrogeait un serveur tiers) est retiré de l'interface au lancement.
+   - Le serveur « Ma musique » écoute uniquement sur 127.0.0.1 (loopback), avec un jeton aléatoire
+     régénéré à chaque démarrage (config.js / Data\LocalMusic\server.json) ; il n'est pas accessible
+     depuis le réseau. Les seuls accès Internet sont ceux que tu demandes : téléchargement d'une
+     URL/Recherche YouTube via yt-dlp (et récupération des fonds lors de leur ajout au projet).
+   - Session Spotify : Data\Roaming\Spotify\prefs (et Users\) contient la session (jeton de connexion).
+     Ne partage pas ton dossier Data tel quel ; pour repartir d'une session vierge, utilise « --fresh ».
+   - Journal du lanceur : Data\logs\launcher.log (rotation automatique au-delà de 256 Ko).
+
+8) DOSSIERS
+   App\               application Spotify (ne pas modifier)
+   Bin\               PortableHook.dll (redirection des données vers ce dossier),
+                      yt-dlp.exe (téléchargement YouTube), ffmpeg.exe (MP3, assemblage MP4,
+                      conversion de lecture) — voir Bin\LISEZMOI-Bin.txt
+   Data\              profil, préférences, cache et portable.ini (réglages)
+                      Data\LocalMusic\ : bibliothèque « Ma musique »
+   Personnalisation\  portable.css, portable.js et Fonds\ (les 18 photos intégrées)
+   Outils\            Source\ (Launcher.cs, MediaServer.cs, AssemblyInfo.cs, PortableHook.c, icônes),
+                      Tests\ (tests automatiques), Backups\ (sauvegardes),
+                      AppliquerPersonnalisation.cmd (réinjecte Personnalisation\ dans App\Apps\xpui.spa),
+                      CHANGELOG.md (historique des versions)
+
+9) DÉPANNAGE / RETOUR ARRIÈRE
+   - « Ma musique » affiche « Serveur local hors ligne » : relance Spotify depuis
+     « Spotify Portable.exe » (pas seulement App\Spotify.exe), puis « Actualiser ».
+   - Téléchargement YouTube en échec : vérifie la connexion Internet et que Bin\yt-dlp.exe existe.
+     YouTube évolue souvent : remplace yt-dlp.exe par une version récente si besoin.
+   - Personnalisation qui ne s'applique pas : ferme Spotify puis relance « Spotify Portable.exe »
+     (le lanceur resynchronise automatiquement Personnalisation\ dans App\Apps\xpui.spa).
+   - Retour à la version précédente : remplace « Spotify Portable.exe » par une sauvegarde de
+     Outils\Backups\, et au besoin App\Apps\xpui.spa par Outils\Backups\xpui.avant-portable.spa
+     (Spotify fermé). Les données de Data\LocalMusic restent lisibles telles quelles.
+   - Tests automatiques (logique de l'interface, sans lancer Spotify) : Outils\Tests\Lancer les tests.cmd
+   - Le dossier Data\Cache peut être vidé sans risque via « Vider le cache… » (Spotify fermé de préférence).
+
+Astuce : pour un raccourci sur le Bureau, utilise le bouton « Raccourci Bureau » des réglages,
+ou clic droit sur « Spotify Portable.exe » > Envoyer vers > Bureau (créer un raccourci).

@@ -1,5 +1,38 @@
 # Journal des modifications - Spotify Portable
 
+## Version 1.4.0 - 21 décembre 2026 (Studio)
+
+### Paquet Spotify complet et anti-publicités renforcé
+- **Tous les fichiers Spotify dans le paquet** : `App/` contient l'intégralité des fichiers programme
+  d'une installation Spotify (108 fichiers) : `Spotify.exe`, `SpotifyLauncher.exe`, `Spotify.dll`,
+  `libcef.dll`, ressources `.pak`, les 76 langues, `Apps/login.spa`, `Apps/xpui.spa` (patch SpotX +
+  personnalisation), `Apps/xpui.bak` (original non patché) et les sauvegardes d'origine (`Spotify.bak`,
+  `Spotify.dll.bak`, `chrome_elf.dll.bak`). Aucune donnée de session, de cache ou de journal (`Users/`,
+  `prefs`, `debug.log`) n'est embarquée.
+- **Pubs audio entre les morceaux** : déjà neutralisées à la source par le patch SpotX présent dans
+  `xpui.js` (vérifié : `adsEnabled:!0` supprimé, `productState` forcé en premium avec `ads:'0'`,
+  endpoints publicitaires redirigés vers `/localhost/`, parrainages vidés). Le paquet v1.4 embarque ce
+  `xpui.spa` patché dans `App/Apps/` ; le lanceur contrôle le patch à chaque démarrage et l'inscrit dans
+  `Data\logs\launcher.log` (« Anti-pub : patch SpotX actif dans xpui.js »).
+- **Filet de sécurité portable** (nouveau, `portable.js`) : toutes les 500 ms, `adGuardTick` surveille la
+  barre « En cours de lecture » (`data-testadtype="ad-type-ad"`, minuteur de publicité, lien `ad-link`).
+  Si une publicité démarre malgré tout : clic sur « morceau suivant », puis coupure du son
+  (`volume-bar-toggle-mute-button`) si elle dure plus de 1,4 s ; le son est rétabli automatiquement à la
+  fin. Compteurs exposés via `SP_Portable.getAdGuard()` / `SP_Portable.adGuardTick()`.
+- **Masquage permanent des pubs visuelles** : règles CSS dédiées (`home-ads-container`, `ads-container`,
+  `ad-banner`, `scroll-card-ad`, `leaderboard-ad-element`, `upgrade-button`, `premium-upsell`,
+  `upgrade-cta`, `ad-standalone-mobile-overlay`) + marquage `data-sp-ad-hidden` par le filet ; actif même
+  quand « Accueil épuré » est désactivé.
+- **Bloc « Publicités » dans l'onglet Effets** : pastille « Bloquées » / « Pub interceptée », trois lignes
+  (coupures audio / bannières et boutons Premium / filet de sécurité), état du patch SpotX et compteur
+  « N pub(s) interceptée(s) » depuis le lancement.
+- **Lanceur / serveur local** : version 1.4.0.0 (`AssemblyInfo.cs`, aide `--help`,
+  `MediaServer.ServerVersion = "1.4"`), journalisation `LogAdBlockStatus` au démarrage. Aucun changement
+  de format de données.
+- **Documentation** : README, LISEZMOI et guide de démarrage mis à jour (contenu complet, anti-pub).
+- Vérifications : tests unitaires 191/191, tests live 211/211 (non-régression v1.2) + 80/80 (v1.3) +
+  66/66 (anti-pub v1.4), finitions 10/10, paquet ZIP extrait et testé.
+
 ## Version 1.3.0 - 20 décembre 2026 (Studio)
 
 ### Confort, fonds vivants et musique locale

@@ -1,9 +1,11 @@
-SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.3)
+SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.4)
 ======================================================
 
 1) LANCER
    Double-clique sur « Spotify Portable.exe ».
    Rien n'est installé : tout reste dans ce dossier (tu peux le déplacer ou le copier).
+   Le paquet est complet : il embarque tous les fichiers de Spotify (App\ : 108 fichiers) et
+   ses dépendances (Bin\), donc aucune installation de Spotify n'est nécessaire sur le PC.
    Aucun compte n'est demandé : un simple pseudo suffit. Si une session Spotify existe déjà
    sur ce PC, elle est reprise automatiquement au premier lancement (connexion à un vrai
    compte : facultative).
@@ -32,7 +34,8 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.3)
      d'accent, relief 3D (inclinaison de l'aperçu au pointeur), thème selon l'heure (Océan de
      7 h à 19 h, Nuit sinon), mode Zen (bouton œil dans l'en-tête du panneau ou Ctrl+Alt+Z),
      accueil épuré + ses 4 sous-options (pubs/promos, podcasts et livres audio, onboarding,
-     liens légaux), masquer les Canvas, mode compact, animations réduites.
+     liens légaux), masquer les Canvas, mode compact, animations réduites, et le bloc
+     « Publicités » (anti-pub permanent, voir ci-dessous).
      Les animations réduites coupent fonds animés, relief 3D et transitions.
      « Thème des profils d'artistes » (activé par défaut) adapte automatiquement l'accent et les
      panneaux au profil d'artiste visité (Werenoi : jaune/or et trident doré sur son bandeau ;
@@ -51,6 +54,16 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.3)
    - MA MUSIQUE : bibliothèque locale, téléchargements et lecteur intégré (voir section 3).
    Tout s'applique en direct et est conservé pour les prochains lancements.
    Échap ferme le panneau, Tab reste à l'intérieur du panneau.
+   PUBLICITÉS (bloc « Publicités » de l'onglet Effets) : les coupures publicitaires entre les
+   morceaux sont neutralisées à la source par le patch SpotX intégré à App\Apps\xpui.spa (état
+   premium simulé, endpoints publicitaires redirigés vers /localhost/, publicités audio coupées).
+   En renfort, un filet de sécurité portable surveille la barre de lecture : si une publicité
+   démarre malgré tout, il passe au morceau suivant puis coupe le son jusqu'à la fin de la pub
+   (son rétabli automatiquement ensuite). Les bannières, cartes sponsorisées et boutons Premium
+   sont masqués en permanence, même si « Accueil épuré » est désactivé. Le bloc affiche l'état
+   (« Bloquées » ou « Pub interceptée »), le patch SpotX et le nombre de pubs interceptées depuis
+   le lancement. Au démarrage, le lanceur contrôle le patch et l'inscrit dans
+   Data\logs\launcher.log (« Anti-pub : patch SpotX actif… »).
 
 3) MA MUSIQUE (bibliothèque locale, YouTube, playlists, lecteur)
    Tout se passe dans l'onglet « Ma musique » du panneau (et dans le mini-lecteur en bas de l'écran).
@@ -124,7 +137,8 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.3)
    - Journal du lanceur : Data\logs\launcher.log (rotation automatique au-delà de 256 Ko).
 
 8) DOSSIERS
-   App\               application Spotify (ne pas modifier)
+   App\               application Spotify complète (108 fichiers : Spotify.exe, DLL, ressources,
+                      76 langues, Apps\xpui.spa patché anti-pub + personnalisation, xpui.bak…)
    Bin\               PortableHook.dll (redirection des données vers ce dossier),
                       yt-dlp.exe (téléchargement YouTube), ffmpeg.exe (MP3, assemblage MP4,
                       conversion de lecture) — voir Bin\LISEZMOI-Bin.txt
@@ -143,6 +157,10 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.3)
      YouTube évolue souvent : remplace yt-dlp.exe par une version récente si besoin.
    - Personnalisation qui ne s'applique pas : ferme Spotify puis relance « Spotify Portable.exe »
      (le lanceur resynchronise automatiquement Personnalisation\ dans App\Apps\xpui.spa).
+   - Doute sur les publicités : dans l'onglet Effets, le bloc « Publicités » doit indiquer
+     « Bloquées » et « Patch SpotX actif… » ; le journal Data\logs\launcher.log contient aussi
+     « Anti-pub : patch SpotX actif dans xpui.js ». Si le patch est signalé incomplet (mise à jour
+     de Spotify ?), réinstalle le paquet (ZIP ou EXE) par-dessus en conservant ton dossier Data\.
    - Retour à la version précédente : remplace « Spotify Portable.exe » par une sauvegarde de
      Outils\Backups\, et au besoin App\Apps\xpui.spa par Outils\Backups\xpui.avant-portable.spa
      (Spotify fermé). Les données de Data\LocalMusic restent lisibles telles quelles.

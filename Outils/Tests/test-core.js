@@ -324,5 +324,16 @@ eq(bak.customWallpaper, 'data:image/png;base64,AAAA', 'backup image perso');
 eq(core.sanitizeBackup({ app: 'spotify-portable', player: { volume: 'abc', repeat: 'x' } }).player, { volume: 0.8, shuffle: false, repeat: 'off' }, 'backup lecteur defaut');
 eq(core.sanitizeBackup({ app: 'spotify-portable', customWallpaper: 'javascript:alert(1)' }).customWallpaper, null, 'backup image invalide');
 
+/* v1.4 : anti-pub */
+eq(core.isAdBarAttr('ad-type-ad'), true, 'anti-pub : barre en publicité');
+eq(core.isAdBarAttr('ad-type-none'), false, 'anti-pub : barre normale');
+eq(core.isAdBarAttr(null), false, 'anti-pub : attribut absent');
+eq(core.isAdBarAttr('AD-TYPE-AD'), true, 'anti-pub : casse ignorée');
+eq(core.fmtAdHits(0), '0 pub interceptée', 'anti-pub : 0 interception');
+eq(core.fmtAdHits(1), '1 pub interceptée', 'anti-pub : 1 interception');
+eq(core.fmtAdHits(3), '3 pubs interceptées', 'anti-pub : 3 interceptions');
+eq(core.fmtAdHits(-2), '0 pub interceptée', 'anti-pub : compteur négatif');
+eq(core.fmtAdHits('4'), '4 pubs interceptées', 'anti-pub : chaîne numérique');
+
 console.log(passed + ' test(s) réussi(s), ' + failed + ' échec(s).');
 process.exit(failed ? 1 : 0);

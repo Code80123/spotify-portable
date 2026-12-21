@@ -1,9 +1,10 @@
-# Spotify Portable — Studio v1.3
+# Spotify Portable — Studio v1.4
 
 Interface personnalisée pour Spotify sur Windows : verre dépoli permanent, fonds d'écran photo et animés,
 panneau « Personnaliser » en 6 onglets, thèmes automatiques (heure, profils d'artiste), diaporama de fond,
-minuteur de sommeil avec fondu, mode Zen, préréglages, sauvegarde complète et bibliothèque musicale locale
-(« Ma musique »).
+minuteur de sommeil avec fondu, mode Zen, préréglages, sauvegarde complète, bibliothèque musicale locale
+(« Ma musique ») et **anti-publicités intégré** (coupures audio neutralisées à la source, bannières et
+boutons Premium masqués en permanence, filet de sécurité).
 
 > Tout reste sur l'ordinateur : aucun réglage, historique ou fichier n'est envoyé ailleurs.
 > Les seuls accès Internet sont les téléchargements YouTube / recherches demandés dans « Ma musique ».
@@ -12,19 +13,45 @@ minuteur de sommeil avec fondu, mode Zen, préréglages, sauvegarde complète et
 
 Les binaires complets sont publiés dans les **assets de la release GitHub** (le dépôt Git reste léger et ne versionne pas `App/`, `Bin/`, `Data/` ni les exécutables) :
 
-- **Version portable complète — ZIP** : `Spotify-Portable-Studio-v1.3-complet.zip`
-  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.3-complet.zip>
-- **Version portable complète — EXE auto-extractible** : `Spotify-Portable-Studio-v1.3-complet.exe`
-  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.3-complet.exe>
+- **Version portable complète — ZIP** : `Spotify-Portable-Studio-v1.4-complet.zip`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.4-complet.zip>
+- **Version portable complète — EXE auto-extractible** : `Spotify-Portable-Studio-v1.4-complet.exe`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.4-complet.exe>
 - **Lanceur seul** : `Spotify-Portable.exe` (uniquement si tu disposes déjà de `App/` et `Bin/`)
   <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable.exe>
 - **Empreintes SHA-256** : `SHA256SUMS.txt`
   <https://github.com/Code80123/spotify-portable/releases/latest/download/SHA256SUMS.txt>
 
-Le paquet complet contient **Spotify (`App/`) et ses dépendances (`Bin/`)** : il fonctionne de façon
-autonome, **sans installer le Spotify « basique »** sur le PC. Décompresse le ZIP (ou lance l'EXE
-auto-extractible), puis double-clique sur `Spotify Portable.exe`. Aucune donnée de session, aucun cache
-et aucun historique ne sont inclus : le dossier `Data/` du paquet ne contient que `portable.ini`.
+Le paquet complet contient **l'intégralité des fichiers Spotify (`App/`, 108 fichiers) et ses dépendances
+(`Bin/`)** : il fonctionne de façon autonome, **sans installer le Spotify « basique »** sur le PC.
+`App/` reprend tous les fichiers programme d'une installation complète — exécutables (`Spotify.exe`,
+`SpotifyLauncher.exe`, `spotify_cli.exe`, `save-to-spotify.exe`), DLL (`Spotify.dll`, `libcef.dll`, etc.),
+ressources `.pak`, les 76 langues, `Apps/login.spa`, `Apps/xpui.spa` (patch anti-pub SpotX + personnalisation
+intégrée), `Apps/xpui.bak` (original non patché) et les sauvegardes d'origine `.bak` — **sans aucune donnée
+de session** (`Users/`, `prefs`, journaux). Décompresse le ZIP (ou lance l'EXE auto-extractible), puis
+double-clique sur `Spotify Portable.exe`. Le dossier `Data/` du paquet ne contient que `portable.ini`.
+
+## Nouveautés de la version 1.4
+
+- **Tous les fichiers Spotify dans le paquet** : `App/` embarque les 108 fichiers programme d'une
+  installation Spotify complète (voir ci-dessus), identiques à une installation officielle, sans donnée
+  utilisateur. Le paquet fonctionne sans aucune installation de Spotify sur le PC.
+- **Publicités audio entre les morceaux** : elles sont déjà neutralisées à la source par le **patch SpotX
+  intégré à `xpui.js`** dans `App/Apps/xpui.spa` (`adsEnabled:!0` supprimé, `productState` forcé en premium
+  avec `ads:'0'`, endpoints publicitaires redirigés vers `/localhost/`, parrainages vidés). Le lanceur
+  contrôle ce patch à chaque démarrage et l'inscrit dans `Data/logs/launcher.log`
+  (« Anti-pub : patch SpotX actif dans xpui.js »).
+- **Filet de sécurité anti-pub portable** (`portable.js`) : toutes les 500 ms, il surveille la barre
+  « En cours de lecture » (`data-testadtype="ad-type-ad"`, minuteur de publicité, lien `ad-link`). Si une
+  publicité démarre malgré tout, il clique sur « morceau suivant », puis coupe le son si elle dure plus de
+  1,4 s ; le son est rétabli automatiquement dès la fin de la pub.
+- **Masquage permanent des pubs visuelles** : bannières, cartes sponsorisées, leaderboards, boutons Premium
+  et overlays publicitaires sont masqués par CSS (`portable.css` + marquage `data-sp-ad-hidden`), **même
+  quand « Accueil épuré » est désactivé**.
+- **Bloc « Publicités » dans l'onglet Effets** : pastille « Bloquées » / « Pub interceptée », état du patch
+  SpotX, détail des protections et compteur « N pub(s) interceptée(s) » depuis le lancement.
+- **Lanceur et serveur local** passés en version 1.4 (`LogAdBlockStatus`, journal du patch anti-pub,
+  aucun changement de dossier de données).
 
 ## Nouveautés de la version 1.3
 
@@ -54,7 +81,8 @@ et aucun historique ne sont inclus : le dossier `Data/` du paquet ne contient qu
   ordre aléatoire ou séquentiel) avec bouton « Fond suivant ».
 - **Effets** : verre dépoli renforcé, lueur d'accent, relief 3D au pointeur, **thème automatique des
   profils d'artiste** (Werenoi : jaune/or et trident doré ; palette déterministe pour les autres artistes),
-  mode Zen (`Ctrl+Alt+Z`), accueil épuré granulaire, masquage des Canvas, mode compact, animations réduites.
+  mode Zen (`Ctrl+Alt+Z`), accueil épuré granulaire, masquage des Canvas, mode compact, animations réduites,
+  **bloc « Publicités »** (anti-pub permanent : coupures audio, bannières, boutons Premium, compteur).
 - **Outils** : minuteur de sommeil (15/30/45/60/90/120 min) avec **fondu de 20 s** sur le lecteur local et
   pastille flottante, raccourcis Wrapped / Top Titres de l'année, rappel des raccourcis (dont
   `Ctrl+Alt+Espace` et `Ctrl+Alt+←/→` pour le lecteur local), mémoire & compte.
@@ -63,17 +91,18 @@ et aucun historique ne sont inclus : le dossier `Data/` du paquet ne contient qu
 - **Ma musique** : import de fichiers locaux (bouton ou **glisser-déposer**), téléchargements YouTube
   (yt-dlp) en M4A / MP3 / MP4, édition des titres/auteurs/pochettes, **tri et statistiques** de la
   bibliothèque, « Tout lire » / « Aléatoire », playlists locales, lecteur intégré avec mini-lecteur flottant.
-- **Lanceur C# (v1.3)** : démarre Spotify avec un profil portable (`Data\`), applique la personnalisation,
-  gère la mémoire et lance le serveur local « Ma musique » (`127.0.0.1`).
-- **Tests** : 182 tests unitaires (`node Outils/Tests/test-core.js`) et 291 tests live (211 de non-régression
-  v1.2 + 80 pour la v1.3).
+- **Lanceur C# (v1.4)** : démarre Spotify avec un profil portable (`Data\`), applique la personnalisation,
+  vérifie le patch anti-pub dans `xpui.spa`, gère la mémoire et lance le serveur local « Ma musique »
+  (`127.0.0.1`).
+- **Tests** : 191 tests unitaires (`node Outils/Tests/test-core.js`) et 357 tests live (211 de non-régression
+  v1.2 + 80 pour la v1.3 + 66 pour l'anti-pub v1.4).
 
 ## Contenu du dépôt
 
 | Chemin | Rôle |
 | --- | --- |
-| `Personnalisation/portable.css` | Feuille de style de l'interface (verre, panneaux, fonds animés, thème artiste) |
-| `Personnalisation/portable.js` | Logique de l'interface (thèmes, panneau, préréglages, minuteur, Ma musique) |
+| `Personnalisation/portable.css` | Feuille de style de l'interface (verre, panneaux, fonds animés, thème artiste, anti-pub) |
+| `Personnalisation/portable.js` | Logique de l'interface (thèmes, panneau, préréglages, minuteur, Ma musique, anti-pub) |
 | `Personnalisation/Fonds/` | Les 18 photos de fonds d'écran |
 | `Outils/Source/` | Sources C# du lanceur (`Launcher.cs`: lanceur, `MediaServer.cs`: serveur local), hook et icône |
 | `Outils/AppliquerPersonnalisation.py` | Réinjecte `Personnalisation/` dans `App/Apps/xpui.spa` |
@@ -85,7 +114,7 @@ et aucun historique ne sont inclus : le dossier `Data/` du paquet ne contient qu
 
 Pour garder le dépôt léger, le dépôt Git ne contient pas :
 
-- `App/` : l'application Spotify officielle et ses fichiers (`xpui.spa`, etc.) ;
+- `App/` : l'application Spotify complète (108 fichiers : `Spotify.exe`, DLL, ressources, 76 langues, `Apps/xpui.spa` patché anti-pub + personnalisation, `Apps/xpui.bak`, sauvegardes `.bak`, etc.) ;
 - `Bin/` : `PortableHook.dll`, `yt-dlp.exe`, `ffmpeg.exe` ;
 - `Data/` : profil, cache, session et réglages locaux (`portable.ini`, `LocalMusic/`) ;
 - les exécutables compilés (`Spotify Portable.exe`, sauvegardes `Outils/Backups/`).

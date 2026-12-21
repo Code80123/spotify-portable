@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Spotify Portable — logique d'interface (portable.js) — v1.3
+   Spotify Portable — logique d'interface (portable.js) — v1.4
    - thèmes (8 palettes + thème auto jour/nuit), 18 fonds photo + 6 fonds
      animés + image personnelle + diaporama ; voile, flou, verre dépoli, lueur
    - panneau « Personnaliser » en onglets (Apparence, Fonds, Effets, Outils,
@@ -9,6 +9,9 @@
    - minuteur de sommeil avec fondu, mode Zen (Ctrl+Alt+Z), raccourcis lecteur
    - accueil épuré granulaire : pubs/promos, podcasts & livres audio,
      onboarding, liens légaux — mais garde TOUJOURS le Wrapped
+   - anti-pub permanent : coupures audio neutralisées à la source (patch SpotX
+     dans xpui.js) + filet de sécurité (saute la pub ou coupe le son) et
+     bannières / boutons Premium masqués en continu, même hors accueil épuré
    - accès Wrapped / Top Titres automatique (année en cours dès novembre)
    - Ma musique : bibliothèque locale (fichiers + téléchargements YouTube via
      le serveur local du lanceur), playlists, pochettes, titre/auteur,
@@ -23,7 +26,7 @@
   /* ------------------------------------------------------------------ */
   /* Constantes                                                          */
   /* ------------------------------------------------------------------ */
-  var VERSION = '1.3';
+  var VERSION = '1.4';
   var STORE_KEY = 'sp_portable_overrides_v2';
   var LEGACY_STORE_KEY = 'sp_portable_overrides_v1';
   var LAST_BASE_KEY = 'sp_portable_last_base_v1';
@@ -43,6 +46,10 @@
   var AUTO_DAY_END = 19;
 
   var CLEAN_PARTS = ['ads', 'podcasts', 'onboarding', 'legal'];
+  /* Anti-pub permanent : blocs publicitaires masqués en continu (voir aussi portable.css). */
+  var AD_SELECTORS = '[data-testid="home-ads-container"], [data-testid="ads-container"], [data-testid="ad-banner"], [data-testid="scroll-card-ad"], [data-testid="leaderboard-ad-element"], #leaderboard-ad-element, [data-testid="upgrade-button"], [data-testid="premium-upsell"], [data-testid="upgrade-cta"]';
+  var AD_TICK_MS = 500;
+  var AD_MUTE_DELAY_MS = 1400;
   var SHARED_KEYS = ['pseudo', 'accent', 'background', 'compact', 'reduceMotion', 'hideCanvas', 'cleanHome', 'wallpaper', 'panelOpacity'];
   var PRESET_KEYS = ['accent', 'background', 'compact', 'reduceMotion', 'hideCanvas', 'cleanHome', 'cleanParts', 'wallpaper', 'panelOpacity', 'wallDim', 'wallBlur', 'glass', 'glow', 'tilt3d', 'autoTheme', 'artistTheme', 'zen'];
 
@@ -544,6 +551,18 @@
     return null;
   }
 
+  /* Anti-pub : la barre « En cours de lecture » expose data-testadtype="ad-type-ad"
+     quand une publicité audio/vidéo est diffusée (attribut posé par Spotify). */
+  function isAdBarAttr(v) {
+    return String(v || '').toLowerCase() === 'ad-type-ad';
+  }
+
+  function fmtAdHits(n) {
+    var k = toInt(n, 0);
+    if (k < 0) k = 0;
+    return k <= 1 ? k + ' pub interceptée' : k + ' pubs interceptées';
+  }
+
   function sanitizePresetSettings(raw) {
     raw = (raw && typeof raw === 'object') ? raw : {};
     return {
@@ -597,6 +616,7 @@
   var ensureTimer = null;
   var filterTimer = null;
   var filterIdlePending = false;
+  var adGuardTimer = null;
   var panelOpen = false;
   var lastFocused = null;
   var presetSig = null;
@@ -1249,6 +1269,121 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Anti-pub permanent : filet de sécurité + statut dans le panneau     */
+  /* (les coupures audio sont déjà neutralisées à la source par le patch */
+  /*  SpotX présent dans xpui.js ; ceci couvre les pubs visuelles et un  */
+  /*  éventuel contournement.)                                           */
+  /* ------------------------------------------------------------------ */
+  var adGuard = { active: false, skipped: 0, muted: 0, hidden: 0, mutedByUs: false, stage: 0, since: 0 };
+
+  function adReason() {
+    try {
+      var bar = document.querySelector('[data-testid="now-playing-bar"]');
+      if (bar && isAdBarAttr(bar.getAttribute('data-testadtype'))) return 'bar';
+      if (document.querySelector('[data-testid="ad-countdown-timer"]')) return 'countdown';
+      if (document.querySelector('[data-testid="now-playing-bar"] [data-testid="ad-link"]')) return 'link';
+    } catch (e) { }
+    return '';
+  }
+
+  function adHideVisuals() {
+    var list;
+    try { list = document.querySelectorAll(AD_SELECTORS); } catch (e) { return; }
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].getAttribute('data-sp-ad-hidden') !== '1') {
+        list[i].setAttribute('data-sp-ad-hidden', '1');
+        adGuard.hidden++;
+      }
+    }
+  }
+
+  function adClickSkip() {
+    try {
+      var next = document.querySelector('[data-testid="control-button-skip-forward"]');
+      if (next && !next.disabled) { next.click(); return true; }
+    } catch (e) { }
+    return false;
+  }
+
+  /* Coupe (ou rétablit) le son via le bouton muet de Spotify, seulement s'il faut changer d'état. */
+  function adSetMute(wantMute) {
+    try {
+      var btn = document.querySelector('[data-testid="volume-bar-toggle-mute-button"]');
+      if (!btn) return false;
+      var label = String(btn.getAttribute('aria-label') || '');
+      // « Désactiver le son » = son actif ; « Activer le son » / « Rétablir » = déjà muet.
+      var mutedNow = /\bactiver le son|r[ée]activer|r[ée]tablir|unmute/i.test(label) || btn.getAttribute('aria-pressed') === 'true';
+      if (wantMute === mutedNow) return false;
+      btn.click();
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function spotxPresent() {
+    try { return !!window.Spotx; } catch (e) { return false; }
+  }
+
+  function adGuardInfo() {
+    return {
+      permanent: true,
+      active: adGuard.active,
+      skipped: adGuard.skipped,
+      muted: adGuard.muted,
+      hidden: adGuard.hidden,
+      mutedByUs: adGuard.mutedByUs,
+      spotx: spotxPresent()
+    };
+  }
+
+  function syncAdGuardUi() {
+    if (!els.panelRoot) return;
+    var spx = spotxPresent();
+    setText(els.panelRoot.querySelector('[data-sp-ad-badge]'), adGuard.active ? 'Pub interceptée' : 'Bloquées');
+    setText(els.panelRoot.querySelector('[data-sp-ad-spotx]'), spx ? 'Patch SpotX actif (pubs audio coupées à la source)' : 'Patch SpotX non détecté — filet de sécurité seul');
+    setText(els.panelRoot.querySelector('[data-sp-ad-stats]'), fmtAdHits(adGuard.skipped));
+    var row = els.panelRoot.querySelector('[data-sp-ad-row="spotx"]');
+    if (row && row.getAttribute('data-sp-ad-warn') !== (spx ? '0' : '1')) row.setAttribute('data-sp-ad-warn', spx ? '0' : '1');
+    var gr = els.panelRoot.querySelector('[data-sp-ad-row="guard"]');
+    if (gr && gr.getAttribute('data-sp-ad-warn') !== (adGuard.active ? '1' : '0')) gr.setAttribute('data-sp-ad-warn', adGuard.active ? '1' : '0');
+  }
+
+  function adGuardTick() {
+    if (!document.body) return;
+    adHideVisuals();
+    var now = Date.now();
+    var reason = adReason();
+    if (reason) {
+      if (!adGuard.active) { adGuard.active = true; adGuard.since = now; adGuard.stage = 0; }
+      if (adGuard.stage === 0) {
+        // 1) Saute la publicité (morceau suivant).
+        adGuard.stage = 1;
+        adGuard.skipped++;
+        if (!adClickSkip()) {
+          // Aucun bouton « suivant » : on coupe directement le son.
+          adGuard.stage = 2;
+          if (adSetMute(true)) { adGuard.mutedByUs = true; adGuard.muted++; }
+        }
+      } else if (adGuard.stage === 1 && now - adGuard.since >= AD_MUTE_DELAY_MS) {
+        // 2) Toujours en pub après 1,4 s : coupure du son jusqu'à la fin.
+        adGuard.stage = 2;
+        if (adSetMute(true)) { adGuard.mutedByUs = true; adGuard.muted++; }
+      }
+      syncAdGuardUi();
+    } else if (adGuard.active) {
+      adGuard.active = false;
+      adGuard.stage = 0;
+      if (adGuard.mutedByUs) { adSetMute(false); adGuard.mutedByUs = false; }
+      syncAdGuardUi();
+    }
+  }
+
+  function startAdGuard() {
+    if (adGuardTimer) return;
+    adGuardTimer = setInterval(adGuardTick, AD_TICK_MS);
+    adGuardTick();
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Wrapped / Top Titres de l'année (2026, 2027, …)                     */
   /* ------------------------------------------------------------------ */
   function findYearAnchor(year, mode) {
@@ -1478,6 +1613,15 @@
               '<div class="sp-block-head"><div class="sp-label">Options</div><span class="sp-count">Confort</span></div>' +
               '<div class="sp-toggles" data-sp-toggles></div>' +
               '<div class="sp-subtoggles" data-sp-subtoggles></div>' +
+            '</div>' +
+            '<div class="sp-block" data-sp-ad-guard>' +
+              '<div class="sp-block-head"><div class="sp-label">Publicités</div><span class="sp-count sp-ad-badge" data-sp-ad-badge>Bloquées</span></div>' +
+              '<div class="sp-ad-list">' +
+                '<div class="sp-ad-row" data-sp-ad-row="spotx" data-sp-ad-warn="0"><span class="sp-ad-ico" aria-hidden="true">' + UI.check + '</span><div class="sp-ad-copy"><b>Coupures audio entre les morceaux</b><span data-sp-ad-spotx>Patch SpotX intégré à xpui.spa</span></div></div>' +
+                '<div class="sp-ad-row"><span class="sp-ad-ico" aria-hidden="true">' + UI.check + '</span><div class="sp-ad-copy"><b>Bannières, cartes et boutons Premium</b><span>Masqués en permanence par le filtre portable</span></div></div>' +
+                '<div class="sp-ad-row" data-sp-ad-row="guard" data-sp-ad-warn="0"><span class="sp-ad-ico" aria-hidden="true">' + UI.check + '</span><div class="sp-ad-copy"><b>Filet de sécurité</b><span>Si une pub démarre : morceau suivant puis coupure du son</span></div></div>' +
+              '</div>' +
+              '<div class="sp-hint"><span data-sp-ad-stats>0 pub interceptée</span> depuis le lancement. Les pubs audio sont neutralisées à la source dans xpui.js ; cette protection reste active même si « Accueil épuré » est désactivé.</div>' +
             '</div>' +
           '</section>' +
 
@@ -2473,6 +2617,7 @@
     updateTexts();
     syncSleepUi();
     syncWallRotation();
+    syncAdGuardUi();
     if (typeof syncMediaUi === 'function') syncMediaUi();
   }
 
@@ -4047,6 +4192,8 @@
       normalizeArtistName: normalizeArtistName,
       fmtRemaining: fmtRemaining,
       classifyLabel: classifyLabel,
+      isAdBarAttr: isAdBarAttr,
+      fmtAdHits: fmtAdHits,
       cleanPresetName: cleanPresetName
     };
   } catch (e) { }
@@ -4066,6 +4213,7 @@
     ensureAll();
     syncPanel();
     if (state.cleanHome) scheduleFilter();
+    startAdGuard();
 
     // Filet de sécurité : vérifie l'état de l'interface régulièrement (coût négligeable).
     setInterval(function () {
@@ -4111,6 +4259,9 @@
         getPresets: loadPresets,
         savePresets: savePresets,
         applyPresetSettings: applyPresetSettings,
+        /* Anti-pub */
+        getAdGuard: adGuardInfo,
+        adGuardTick: adGuardTick,
         /* Ma musique */
         get media() { return mediaUi; },
         get player() { return mp; },

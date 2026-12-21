@@ -49,7 +49,7 @@ namespace SpotifyPortable
                 else if (a == "--pseudo" && i + 1 < args.Length) pseudoArg = args[++i];
                 else if (a == "--help" || a == "-h" || a == "/?")
                 {
-                    MessageBox.Show("Spotify Portable - Studio v1.3\n\nDouble-clique simplement sur Spotify Portable.exe pour lancer Spotify.\nUn serveur local (127.0.0.1) est démarré automatiquement pour « Ma musique » :\nimport de fichiers, téléchargements YouTube (yt-dlp) et lecture intégrée.\n\nOptions :\n  --config        Rouvrir les réglages (pseudo, thème, mémoire, outils)\n  --pseudo NOM    Changer rapidement de pseudo\n  --no-launch     Enregistrer les réglages sans lancer Spotify\n  --fresh         Réinitialiser la session Spotify portable (reconnexion requise)\n  --dev           Activer le débogage local (port 9223, réservé aux tests)\n  --help          Afficher cette aide\n\nLes options inconnues sont transmises telles quelles à Spotify.exe.",
+                    MessageBox.Show("Spotify Portable - Studio v1.4\n\nDouble-clique simplement sur Spotify Portable.exe pour lancer Spotify.\nUn serveur local (127.0.0.1) est démarré automatiquement pour « Ma musique » :\nimport de fichiers, téléchargements YouTube (yt-dlp) et lecture intégrée.\n\nOptions :\n  --config        Rouvrir les réglages (pseudo, thème, mémoire, outils)\n  --pseudo NOM    Changer rapidement de pseudo\n  --no-launch     Enregistrer les réglages sans lancer Spotify\n  --fresh         Réinitialiser la session Spotify portable (reconnexion requise)\n  --dev           Activer le débogage local (port 9223, réservé aux tests)\n  --help          Afficher cette aide\n\nLes options inconnues sont transmises telles quelles à Spotify.exe.",
                         "Spotify Portable", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 0;
                 }
@@ -515,6 +515,43 @@ namespace SpotifyPortable
             Log(baseDir, "Synchro personnalisation (xpui.spa occupé ?): " + error);
         }
 
+        /* Vérifie au lancement que le patch anti-pub SpotX est bien présent dans xpui.js
+           (adsEnabled:!0 supprimé + marqueur « Patched by SpotX »). Journal uniquement. */
+        private static void LogAdBlockStatus(string baseDir)
+        {
+            try
+            {
+                string spa = Path.Combine(baseDir, @"App\Apps\xpui.spa");
+                if (!File.Exists(spa)) return;
+                bool hasPatch = false, hasAdsOn = false, hasLocalhost = false;
+                using (FileStream fs = new FileStream(spa, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (ZipArchive zip = new ZipArchive(fs, ZipArchiveMode.Read))
+                {
+                    ZipArchiveEntry entry = zip.GetEntry("xpui.js");
+                    if (entry == null) return;
+                    string tail = "";
+                    using (StreamReader sr = new StreamReader(entry.Open(), Encoding.UTF8))
+                    {
+                        char[] buf = new char[65536];
+                        int n;
+                        while ((n = sr.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            string chunk = tail + new string(buf, 0, n);
+                            if (!hasPatch && chunk.IndexOf("Patched by SpotX", StringComparison.Ordinal) >= 0) hasPatch = true;
+                            if (!hasAdsOn && chunk.IndexOf("adsEnabled:!0", StringComparison.Ordinal) >= 0) hasAdsOn = true;
+                            if (!hasLocalhost && chunk.IndexOf("/localhost/", StringComparison.Ordinal) >= 0) hasLocalhost = true;
+                            tail = chunk.Length > 64 ? chunk.Substring(chunk.Length - 64) : chunk;
+                        }
+                    }
+                }
+                if (hasPatch && !hasAdsOn && hasLocalhost)
+                    Log(baseDir, "Anti-pub : patch SpotX actif dans xpui.js (pubs audio coupées à la source)");
+                else
+                    Log(baseDir, "Anti-pub : patch SpotX incomplet dans xpui.js (marqueur=" + hasPatch + ", adsEnabled:!0=" + hasAdsOn + ", endpoints=" + hasLocalhost + ")");
+            }
+            catch (Exception ex) { Log(baseDir, "Anti-pub : vérification impossible (" + ex.Message + ")"); }
+        }
+
         private static void WriteConfigJs(string baseDir, Config cfg, MediaServerInfo media)
         {
             string spa = Path.Combine(baseDir, @"App\Apps\xpui.spa");
@@ -580,6 +617,7 @@ namespace SpotifyPortable
 
             EnsureProfile(baseDir, cfg, fresh);
             SyncPortableAssets(baseDir);
+            LogAdBlockStatus(baseDir);
             WriteConfigJs(baseDir, cfg, media);
 
             string cache = Path.Combine(baseDir, @"Data\Cache");

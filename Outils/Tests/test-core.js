@@ -122,25 +122,46 @@ eq(core.normalizeArtistName('  Éléonore  DÜ  '), 'eleonore du', 'normalizeArt
 eq(core.sanitizePresetSettings({}).artistTheme, true, 'preset artistTheme par défaut');
 eq(core.sanitizePresetSettings({ artistTheme: false }).artistTheme, false, 'preset artistTheme désactivé');
 
-/* normalizeCleanParts */
-eq(core.normalizeCleanParts(undefined), { ads: true, podcasts: true, onboarding: true, legal: true }, 'cleanParts défaut');
-eq(core.normalizeCleanParts({ ads: false }), { ads: false, podcasts: true, onboarding: true, legal: true }, 'cleanParts partiel');
-eq(core.normalizeCleanParts({ ads: 'non' }, { ads: false, podcasts: false, onboarding: true, legal: true }), { ads: false, podcasts: false, onboarding: true, legal: true }, 'cleanParts fallback');
+/* normalizeCleanParts (v1.5 : 7 catégories + migration douce depuis { ads }) */
+eq(core.normalizeCleanParts(undefined), { ads: true, clips: true, concerts: true, merch: true, podcasts: true, onboarding: true, legal: true }, 'cleanParts défaut');
+eq(core.normalizeCleanParts({ ads: false }), { ads: false, clips: false, concerts: false, merch: false, podcasts: true, onboarding: true, legal: true }, 'cleanParts migration v1.4 (ads -> clips/concerts/merch)');
+eq(core.normalizeCleanParts({ ads: true, clips: false, concerts: true, merch: false, podcasts: false, onboarding: true, legal: false }),
+  { ads: true, clips: false, concerts: true, merch: false, podcasts: false, onboarding: true, legal: false }, 'cleanParts 7 catégories explicites');
+eq(core.normalizeCleanParts({ clips: false, merch: false }),
+  { ads: true, clips: false, concerts: true, merch: false, podcasts: true, onboarding: true, legal: true }, 'cleanParts partiel v1.5');
+eq(core.normalizeCleanParts({ ads: 'non' }, { ads: false, clips: true, concerts: false, merch: false, podcasts: false, onboarding: true, legal: true }),
+  { ads: false, clips: true, concerts: false, merch: false, podcasts: false, onboarding: true, legal: true }, 'cleanParts fallback');
+eq(core.cleanPartsList(), ['ads', 'clips', 'concerts', 'merch', 'podcasts', 'onboarding', 'legal'], 'cleanParts : ordre des 7 catégories');
 
 /* classifyLabel */
 eq(core.classifyLabel('Podcasts pour toi'), 'podcasts', 'classify podcasts');
 eq(core.classifyLabel('Livres audio'), 'podcasts', 'classify livres audio');
-eq(core.classifyLabel('Concerts près de chez vous'), 'ads', 'classify concerts');
+eq(core.classifyLabel('Concerts près de chez vous'), 'concerts', 'classify concerts');
+eq(core.classifyLabel('Festivals et billetterie'), 'concerts', 'classify festivals');
+eq(core.classifyLabel('Clips vidéo'), 'clips', 'classify clips');
+eq(core.classifyLabel('Merch des artistes'), 'merch', 'classify merch');
+eq(core.classifyLabel('Offre Premium'), 'ads', 'classify offre Premium');
 eq(core.classifyLabel('Pour commencer'), 'onboarding', 'classify onboarding');
 eq(core.classifyLabel('Wrapped 2026'), null, 'classify wrapped protégé');
 eq(core.classifyLabel('Top titres 2026'), null, 'classify top titres protégé');
+eq(core.classifyLabel(''), null, 'classify vide');
+
+/* classifyHref (v1.5 : catégories séparées) */
+eq(core.classifyHref('/section/concerts'), 'concerts', 'classifyHref concerts');
+eq(core.classifyHref('/genre/merch'), 'merch', 'classifyHref merch');
+eq(core.classifyHref('/section/clips'), 'clips', 'classifyHref clips');
+eq(core.classifyHref('/premium'), 'ads', 'classifyHref premium');
+eq(core.classifyHref('/show/abc?si=1'), 'podcasts', 'classifyHref podcast');
+eq(core.classifyHref('/album/abc'), null, 'classifyHref album ignoré');
+eq(core.classifyHref(''), null, 'classifyHref vide');
+eq(core.classifyHref('/concert/123#top'), 'concerts', 'classifyHref concert au singulier');
 
 /* sanitizePresetSettings */
 const ps = core.sanitizePresetSettings({ wallpaper: 'aura', panelOpacity: 5, accent: '4EA8FF', cleanParts: { podcasts: false } });
 eq(ps.accent, '#4ea8ff', 'preset accent normalisé');
 eq(ps.wallpaper, 'aura', 'preset wallpaper animé conservé');
 eq(ps.panelOpacity, 25, 'preset opacité bornée');
-eq(ps.cleanParts, { ads: true, podcasts: false, onboarding: true, legal: true }, 'preset cleanParts fusionnés');
+eq(ps.cleanParts, { ads: true, clips: true, concerts: true, merch: true, podcasts: false, onboarding: true, legal: true }, 'preset cleanParts fusionnés');
 eq(ps.background, 'soir', 'preset thème par défaut');
 eq(core.sanitizePresetSettings(null).reduceMotion, true, 'preset null -> défauts');
 
@@ -334,6 +355,167 @@ eq(core.fmtAdHits(1), '1 pub interceptée', 'anti-pub : 1 interception');
 eq(core.fmtAdHits(3), '3 pubs interceptées', 'anti-pub : 3 interceptions');
 eq(core.fmtAdHits(-2), '0 pub interceptée', 'anti-pub : compteur négatif');
 eq(core.fmtAdHits('4'), '4 pubs interceptées', 'anti-pub : chaîne numérique');
+
+/* ===================== Nouveautés v1.5 ===================== */
+
+/* Migration douce des sauvegardes v1.4 (4 catégories) vers les 7 catégories */
+const bakLegacy = core.sanitizeBackup({ app: 'spotify-portable', state: { cleanParts: { ads: false, podcasts: true, onboarding: true, legal: true } } });
+eq(bakLegacy.state.cleanParts, { ads: false, clips: false, concerts: false, merch: false, podcasts: true, onboarding: true, legal: true }, 'backup v1.4 : cleanParts migrés');
+
+/* Recherche YouTube : normalisation des résultats */
+const sr = core.normalizeSearchResults({ results: [
+  { id: 'dQw4w9WgXcQ', title: '  Rick   Astley - Never Gonna Give You Up  ', channel: 'Rick Astley', duration: 213, url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+  { id: 'abc', title: 'identifiant trop court' },
+  { id: 'abcdefghijk', title: '' },
+  { id: 'abcdefghijk', title: 'Sans URL', channel: '', duration: '42' },
+  null
+] }, '  rick  ');
+eq(sr.query, 'rick', 'search : requête nettoyée');
+eq(sr.items.length, 2, 'search : résultats invalides filtrés');
+eq(sr.items[0], { id: 'dQw4w9WgXcQ', title: 'Rick Astley - Never Gonna Give You Up', channel: 'Rick Astley', duration: 213, url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }, 'search : premier résultat');
+eq(sr.items[1], { id: 'abcdefghijk', title: 'Sans URL', channel: '', duration: 42, url: 'https://www.youtube.com/watch?v=abcdefghijk' }, 'search : URL reconstruite');
+eq(core.normalizeSearchResults({ results: Array.from({ length: 12 }, (_, i) => ({ id: 'vid' + String(i).padStart(8, '0'), title: 'Titre ' + i, duration: i })) }, 'x').items.length, 8, 'search : 8 résultats maximum');
+eq(core.normalizeSearchResults(null, ''), { query: '', items: [] }, 'search : réponse vide');
+eq(core.normalizeSearchResults([{ id: 'abcdefgh', title: 'Tableau direct', duration: -5 }], 'q').items[0].duration, 0, 'search : durée négative bornée');
+
+/* Playlists M3U : export, import, association */
+const trs = [
+  { id: 't1', title: 'Titre Un', artist: 'Artiste A', duration: 200, ext: 'mp3' },
+  { id: 't2', title: 'Titre Deux', artist: '', duration: 65.4, ext: 'm4a' },
+  { id: 't3', title: 'Éléonore', artist: 'DÜ', duration: 0, ext: 'FLAC' }
+];
+const m3u = core.buildM3U({ name: 'Ma Playlist', trackIds: ['t2', 't1', 'inconnu', 't3'] }, trs);
+eq(m3u, '#EXTM3U\n#PLAYLIST:Ma Playlist\n#EXTINF:65,Titre Deux\n#SP-PORTABLE-ID:t2\nData/LocalMusic/files/t2.m4a\n#EXTINF:200,Artiste A - Titre Un\n#SP-PORTABLE-ID:t1\nData/LocalMusic/files/t1.mp3\n#EXTINF:0,DÜ - Éléonore\n#SP-PORTABLE-ID:t3\nData/LocalMusic/files/t3.flac\n', 'M3U : export complet');
+eq(core.buildM3U(null, null), '#EXTM3U\n', 'M3U : playlist vide');
+const pm = core.parseM3U(m3u);
+eq(pm.name, 'Ma Playlist', 'M3U : nom de playlist relu');
+eq(pm.entries.length, 3, 'M3U : 3 entrées relues');
+eq(pm.entries[0], { id: 't2', title: 'Titre Deux', artist: '', duration: 65, location: 'Data/LocalMusic/files/t2.m4a' }, 'M3U : entrée sans artiste');
+eq(pm.entries[1], { id: 't1', title: 'Titre Un', artist: 'Artiste A', duration: 200, location: 'Data/LocalMusic/files/t1.mp3' }, 'M3U : entrée avec artiste');
+eq(pm.entries[2].artist, 'DÜ', 'M3U : accents conservés');
+eq(core.matchM3U(pm, trs), { name: 'Ma Playlist', trackIds: ['t2', 't1', 't3'], missing: 0 }, 'M3U : aller-retour complet');
+const extM3u = '\uFEFF#EXTM3U\r\n#PLAYLIST:"Soirée"\r\n#EXTINF:123,Artiste A - Autre titre\r\nC:\\Musique\\t1.mp3\r\n#EXTINF:99,DÜ - Éléonore\r\nfile.flac\r\n#EXTINF:10,Inconnu - Nope\r\nnope.mp3\r\njuste_un_chemin.mp3\r\n';
+const pe = core.parseM3U(extM3u);
+eq(pe.name, 'Soirée', 'M3U externe : nom sans guillemets');
+eq(pe.entries.length, 4, 'M3U externe : 4 entrées');
+eq(core.matchM3U(pe, trs), { name: 'Soirée', trackIds: ['t1', 't3'], missing: 2 }, 'M3U externe : association par titre/artiste/fichier + manquants');
+const dupM3u = core.parseM3U('#EXTM3U\n#EXTINF:1,Artiste A - Titre Un\n/chemin/t1.mp3\n#SP-PORTABLE-ID:t1\n/t1.mp3\n');
+eq(core.matchM3U(dupM3u, trs).trackIds, ['t1'], 'M3U : doublons ignorés');
+eq(core.parseM3U('').entries, [], 'M3U : texte vide');
+eq(core.parseM3U(null).name, '', 'M3U : null');
+
+/* Sauvegarde automatique : préférences, échéance, noms, rotation */
+eq(core.normalizeAutoBackup(undefined), { enabled: true, everyDays: 7, lastAt: 0, lastName: '' }, 'auto backup : défauts');
+eq(core.normalizeAutoBackup({ enabled: false, everyDays: 1, lastAt: '123', lastName: 'auto-x.json' }), { enabled: false, everyDays: 1, lastAt: 123, lastName: 'auto-x.json' }, 'auto backup : valeurs conservées');
+eq(core.normalizeAutoBackup({ everyDays: 5 }).everyDays, 7, 'auto backup : fréquence invalide -> 7 j');
+eq(core.normalizeAutoBackup({ everyDays: '30' }).everyDays, 30, 'auto backup : chaîne numérique');
+eq(core.normalizeAutoBackup({ everyDays: '1' }).everyDays, 1, 'auto backup : chaque jour');
+eq(core.autoBackupDays(), [1, 7, 30], 'auto backup : fréquences proposées');
+eq(core.autoBackupDue({}, 1000), true, 'auto backup : jamais faite -> due');
+eq(core.autoBackupDue({ enabled: false, lastAt: 0 }, 1000), false, 'auto backup : désactivée');
+eq(core.autoBackupDue({ everyDays: 7, lastAt: 1000 }, 1000 + 7 * 86400000 - 1), false, 'auto backup : pas encore due');
+eq(core.autoBackupDue({ everyDays: 7, lastAt: 1000 }, 1000 + 7 * 86400000), true, 'auto backup : due à 7 jours');
+eq(core.autoBackupDue({ everyDays: 1, lastAt: 1000 }, 1000 + 86400000), true, 'auto backup : due à 1 jour');
+eq(core.autoBackupFilename(new Date(2026, 11, 21, 9, 5, 7), 'auto'), 'auto-20261221-090507.json', 'auto backup : nom auto');
+eq(core.autoBackupFilename(new Date(2026, 0, 2, 23, 59, 1), 'manuel'), 'manuel-20260102-235901.json', 'auto backup : nom manuel');
+eq(core.autoBackupFilename(new Date(2027, 5, 10, 0, 0, 0)), 'auto-20270610-000000.json', 'auto backup : type par défaut');
+const autoNames = Array.from({ length: 14 }, (_, i) => 'auto-202611' + String(10 + i).padStart(2, '0') + '-120000.json');
+eq(core.rotateBackupNames(autoNames.concat(['manuel-20261205-101010.json', 'autre.json']), 12), ['auto-20261111-120000.json', 'auto-20261110-120000.json'], 'auto backup : rotation des 2 plus anciennes');
+eq(core.rotateBackupNames(autoNames.slice(0, 12), 12), [], 'auto backup : 12 sauvegardes conservées');
+eq(core.rotateBackupNames(autoNames, undefined).length, 2, 'auto backup : rotation par défaut à 12');
+
+/* Versions, releases GitHub, version Spotify */
+eq(core.compareVersions('1.5', '1.5.0'), 0, 'versions : 1.5 == 1.5.0');
+eq(core.compareVersions('v1.5.0', '1.5'), 0, 'versions : préfixe v ignoré');
+eq(core.compareVersions('1.6.0', '1.5.0'), 1, 'versions : 1.6 > 1.5');
+eq(core.compareVersions('v1.4.9', '1.5'), -1, 'versions : 1.4.9 < 1.5');
+eq(core.compareVersions('1.10', '1.9'), 1, 'versions : comparaison numérique 1.10 > 1.9');
+eq(core.compareVersions('2', '1.9.9'), 1, 'versions : 2 > 1.9.9');
+eq(core.compareVersions('1.5.1', '1.5'), 1, 'versions : correctif 1.5.1 > 1.5');
+eq(core.normalizeRelease(null), null, 'release : null');
+eq(core.normalizeRelease({ latest: 'abc' }), null, 'release : version invalide');
+eq(core.normalizeRelease({ tag: 'v1.6.0', latest: '1.6.0', url: 'https://evil.example/x', name: ' Version 1.6 ', publishedAt: '2026-12-20T10:00:00Z', notes: 'Nouveautés' }),
+  { tag: 'v1.6.0', latest: '1.6.0', url: 'https://github.com/Code80123/spotify-portable/releases', name: 'Version 1.6', publishedAt: '2026-12-20T10:00:00Z', notes: 'Nouveautés' }, 'release : URL forcée vers le dépôt');
+eq(core.normalizeRelease({ tag: 'v1.6.0' }).latest, '1.6.0', 'release : tag seul -> latest');
+eq(core.normalizeRelease({ latest: '1.6.0', url: 'https://github.com/Code80123/spotify-portable/releases/tag/v1.6.0' }).url, 'https://github.com/Code80123/spotify-portable/releases/tag/v1.6.0', 'release : URL du dépôt conservée');
+eq(core.spotifyVersionLabel('1.2.67.449', ''), '1.2.67.449', 'version Spotify : config prioritaire');
+eq(core.spotifyVersionLabel('', 'Mozilla/5.0 Spotify/1.2.80.g1234 Windows'), '1.2.80', 'version Spotify : extraite du User-Agent');
+eq(core.spotifyVersionLabel('', 'Mozilla/5.0'), '', 'version Spotify : absente');
+
+/* Nouveautés listées dans À propos */
+eq(core.news().length, 12, 'À propos : nouveautés v1.5 (12 entrées, dont Paroles)');
+eq(core.news()[0][0], 'Paroles', 'À propos : première nouveauté (Paroles)');
+eq(core.news()[1][0], 'Barre « Ma musique » repensée', 'À propos : nouveauté barre Ma musique');
+eq(core.news()[2][0], 'Anti-pause Discord', 'À propos : nouveauté anti-pause Discord');
+eq(core.news()[3][0], 'Mise à jour GitHub', 'À propos : nouveauté bouton Mise à jour');
+
+
+/* Anti-pause Discord : état du bouton lecture/pause et horloge de lecture */
+eq(core.spotifyPlayState('Pause'), true, 'anti-pause : libellé Pause -> en lecture');
+eq(core.spotifyPlayState('Mettre en pause'), true, 'anti-pause : « Mettre en pause » -> en lecture');
+eq(core.spotifyPlayState('Lecture'), false, 'anti-pause : libellé Lecture -> en pause');
+eq(core.spotifyPlayState('Lire'), false, 'anti-pause : libellé Lire -> en pause');
+eq(core.spotifyPlayState('Play'), false, 'anti-pause : libellé Play -> en pause');
+eq(core.spotifyPlayState(''), null, 'anti-pause : libellé vide -> inconnu');
+eq(core.spotifyPlayState('Autre chose'), null, 'anti-pause : libellé inconnu -> inconnu');
+eq(core.parseClock('1:23'), 83, 'horloge : 1:23 -> 83 s');
+eq(core.parseClock('0:05'), 5, 'horloge : 0:05 -> 5 s');
+eq(core.parseClock('12:00'), 720, 'horloge : 12:00 -> 720 s');
+eq(core.parseClock('abc'), -1, 'horloge : texte invalide -> -1');
+eq(core.parseClock(''), -1, 'horloge : vide -> -1');
+
+/* Paroles : nettoyage, analyse LRC, ligne active */
+eq(core.cleanLyricsText('\uFEFF  [00:01.00]Salut  \r\n\r\n\r\nLigne deux\r\n'), '[00:01.00]Salut\n\nLigne deux', 'paroles : BOM, CRLF, espaces finaux et lignes vides en trop nettoyés');
+eq(core.cleanLyricsText(null), '', 'paroles : null -> texte vide');
+eq(core.cleanLyricsText('   \n  '), '', 'paroles : espaces seulement -> texte vide');
+let lrc = core.parseLrc('[00:10.00]Bonjour\n[00:12.50]Le monde\n');
+eq(lrc.synced, true, 'LRC : texte horodaté -> synchronisé');
+eq(lrc.lines.length, 2, 'LRC : 2 lignes');
+eq(lrc.lines[0].t, 10, 'LRC : première ligne à 10 s');
+eq(lrc.lines[0].text, 'Bonjour', 'LRC : texte de la première ligne');
+eq(lrc.lines[1].t, 12.5, 'LRC : deuxième ligne à 12,5 s');
+eq(lrc.lines[1].text, 'Le monde', 'LRC : texte de la deuxième ligne');
+lrc = core.parseLrc('[ar:Artiste]\n[ti:Titre]\n[00:05.00]Un\n[00:03.00]Deux');
+eq(lrc.synced === true && lrc.lines.length === 2, true, 'LRC : métadonnées ignorées, 2 lignes');
+eq(lrc.lines[0].text, 'Deux', 'LRC : lignes triées par horodatage');
+eq(lrc.lines[0].t, 3, 'LRC : horodatage le plus petit en premier');
+lrc = core.parseLrc('[00:10.00][01:00.00]Refrain');
+eq(lrc.synced === true && lrc.lines.length === 2, true, 'LRC : plusieurs horodatages sur une ligne -> 2 lignes');
+eq(lrc.lines[1].t, 60, 'LRC : deuxième horodatage (1:00) -> 60 s');
+eq(lrc.lines[1].text, 'Refrain', 'LRC : même texte pour les deux horodatages');
+lrc = core.parseLrc('[offset:500]\n[00:10.00]Décalée');
+eq(Math.round(lrc.lines[0].t * 100) / 100, 9.5, 'LRC : [offset:500] retire 0,5 s');
+lrc = core.parseLrc('[offset:-200]\n[00:10.00]Avancée');
+eq(Math.round(lrc.lines[0].t * 100) / 100, 10.2, 'LRC : offset négatif ajoute 0,2 s');
+lrc = core.parseLrc('[00:10.00]');
+eq(lrc.lines[0].t, 10, 'LRC : ligne vide horodatée conservée (silence)');
+eq(lrc.lines[0].text, '', 'LRC : ligne de silence sans texte');
+lrc = core.parseLrc('[01:02.5]Minute et demie\n[00:01.25]Début');
+eq(Math.round(lrc.lines[1].t * 100) / 100, 62.5, 'LRC : centièmes/dixièmes [01:02.5] -> 62,5 s');
+eq(Math.round(lrc.lines[0].t * 100) / 100, 1.25, 'LRC : fractions [00:01.25] -> 1,25 s');
+lrc = core.parseLrc('\n\nPremière ligne\nDeuxième ligne\n\n');
+eq(lrc.synced, false, 'paroles simples : non synchronisées');
+eq(lrc.lines.length === 2 && lrc.lines[0].text === 'Première ligne' && lrc.lines[0].t === null, true, 'paroles simples : lignes sans horodatage, bords vides retirés');
+lrc = core.parseLrc('[ar:Artiste]\n[ti:Titre]');
+eq(lrc.synced === false && lrc.lines.length === 0, true, 'LRC : métadonnées seules -> aucune ligne');
+lrc = core.parseLrc('');
+eq(lrc.synced === false && lrc.lines.length === 0, true, 'LRC : texte vide -> aucune ligne');
+lrc = core.parseLrc('texte avant [00:10.00]pas un horodatage');
+eq(lrc.synced === false && lrc.lines.length === 1, true, 'LRC : horodatage en milieu de ligne ignoré (paroles simples)');
+const L3 = [{ t: 0, text: 'a' }, { t: 1, text: 'b' }, { t: 2.5, text: 'c' }];
+eq(core.lyricsLineAt(L3, -1), -1, 'ligne active : avant la première -> -1');
+eq(core.lyricsLineAt(L3, 0), 0, 'ligne active : pile à 0 s -> ligne 1');
+eq(core.lyricsLineAt(L3, 0.9), 0, 'ligne active : 0,9 s -> ligne 1');
+eq(core.lyricsLineAt(L3, 1), 1, 'ligne active : pile à 1 s -> ligne 2');
+eq(core.lyricsLineAt(L3, 2.4), 1, 'ligne active : 2,4 s -> ligne 2');
+eq(core.lyricsLineAt(L3, 2.5), 2, 'ligne active : 2,5 s -> ligne 3');
+eq(core.lyricsLineAt(L3, 999), 2, 'ligne active : après la dernière -> dernière ligne');
+eq(core.lyricsLineAt([{ t: 10, text: 'x' }], 9.96), 0, 'ligne active : tolérance de 50 ms');
+eq(core.lyricsLineAt([], 5), -1, 'ligne active : liste vide -> -1');
+eq(core.lyricsLineAt(L3, null), -1, 'ligne active : position nulle -> -1');
+eq(core.lyricsLineAt(L3, NaN), -1, 'ligne active : position NaN -> -1');
+eq(core.lyricsTrackKey({ title: '  Get Lucky ', artist: 'Daft Punk' }), 'get lucky|daft punk', 'clé de morceau : titre + artiste normalisés');
+eq(core.lyricsTrackKey(null), '|', 'clé de morceau : morceau absent -> "|"');
 
 console.log(passed + ' test(s) réussi(s), ' + failed + ' échec(s).');
 process.exit(failed ? 1 : 0);

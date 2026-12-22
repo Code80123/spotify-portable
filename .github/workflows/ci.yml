@@ -1,0 +1,21 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Tests unitaires (logique de l'interface)
+        run: node Outils/Tests/test-core.js
+      - name: Compilation du lanceur et du serveur local (C#)
+        shell: pwsh
+        working-directory: Outils/Source
+        run: |
+          & 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:winexe /optimize+ /win32icon:spotify.ico /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /out:"$env:TEMP\SpotifyPortable.exe" Launcher.cs MediaServer.cs AssemblyInfo.cs

@@ -49,8 +49,8 @@ namespace SpotifyPortable
                 else if (a == "--pseudo" && i + 1 < args.Length) pseudoArg = args[++i];
                 else if (a == "--help" || a == "-h" || a == "/?")
                 {
-                    MessageBox.Show("Spotify Portable - Studio v1.4\n\nDouble-clique simplement sur Spotify Portable.exe pour lancer Spotify.\nUn serveur local (127.0.0.1) est démarré automatiquement pour « Ma musique » :\nimport de fichiers, téléchargements YouTube (yt-dlp) et lecture intégrée.\n\nOptions :\n  --config        Rouvrir les réglages (pseudo, thème, mémoire, outils)\n  --pseudo NOM    Changer rapidement de pseudo\n  --no-launch     Enregistrer les réglages sans lancer Spotify\n  --fresh         Réinitialiser la session Spotify portable (reconnexion requise)\n  --dev           Activer le débogage local (port 9223, réservé aux tests)\n  --help          Afficher cette aide\n\nLes options inconnues sont transmises telles quelles à Spotify.exe.",
-                        "Spotify Portable", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    string help = "Spotify Portable - Studio v" + Launcher.AppVersion + "\n\nDouble-clique simplement sur Spotify Portable.exe pour lancer Spotify.\nUn serveur local (127.0.0.1) est démarré automatiquement pour « Ma musique » :\nimport de fichiers et de dossiers (tags et pochettes lus), téléchargements YouTube\n(yt-dlp) avec choix parmi les résultats et file d'attente, playlists M3U et lecture intégrée.\nSi Spotify remplace xpui.spa lors d'une mise à jour, le paquet est réparé automatiquement.\n\nOptions :\n  --config        Rouvrir les réglages (pseudo, thème, mémoire, outils)\n  --pseudo NOM    Changer rapidement de pseudo\n  --no-launch     Enregistrer les réglages sans lancer Spotify\n  --fresh         Réinitialiser la session Spotify portable (reconnexion requise)\n  --dev           Activer le débogage local (port 9223, réservé aux tests)\n  --help          Afficher cette aide\n\nLes options inconnues sont transmises telles quelles à Spotify.exe.";
+                    MessageBox.Show(help, "Spotify Portable", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 0;
                 }
                 else passArgs.Add(a);
@@ -238,6 +238,9 @@ namespace SpotifyPortable
 
     internal static class Launcher
     {
+        public const string AppVersion = "1.5.0";
+        public const string ReferenceSpaName = "xpui.portable.spa";
+
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern bool CreateProcessW(string lpApplicationName, StringBuilder lpCommandLine, IntPtr lpProcessAttributes, IntPtr lpThreadAttributes,
             bool bInheritHandles, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref STARTUPINFO lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);
@@ -515,44 +518,142 @@ namespace SpotifyPortable
             Log(baseDir, "Synchro personnalisation (xpui.spa occupé ?): " + error);
         }
 
+        private class SpaState
+        {
+            public bool Open = false;
+            public bool HasPortableJs = false;
+            public bool HasPortableCss = false;
+            public bool HasHtmlTags = false;
+            public bool HasConfig = false;
+            public bool HasPatch = false;
+            public bool HasAdsOn = false;
+            public bool HasLocalhost = false;
+        }
+
+        private static SpaState InspectSpa(string spaPath)
+        {
+            SpaState st = new SpaState();
+            try
+            {
+                if (!File.Exists(spaPath)) return st;
+                using (FileStream fs = new FileStream(spaPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (ZipArchive zip = new ZipArchive(fs, ZipArchiveMode.Read))
+                {
+                    st.Open = true;
+                    st.HasPortableJs = zip.GetEntry("portable/portable.js") != null;
+                    st.HasPortableCss = zip.GetEntry("portable/portable.css") != null;
+                    st.HasConfig = zip.GetEntry("portable/config.js") != null;
+                    string html = ReadEntryText(zip, "index.html");
+                    if (html != null && html.IndexOf("/portable/portable.js", StringComparison.Ordinal) >= 0 && html.IndexOf("/portable/portable.css", StringComparison.Ordinal) >= 0) st.HasHtmlTags = true;
+                    ZipArchiveEntry entry = zip.GetEntry("xpui.js");
+                    if (entry != null)
+                    {
+                        string tail = "";
+                        using (StreamReader sr = new StreamReader(entry.Open(), Encoding.UTF8))
+                        {
+                            char[] buf = new char[65536];
+                            int n;
+                            while ((n = sr.Read(buf, 0, buf.Length)) > 0)
+                            {
+                                string chunk = tail + new string(buf, 0, n);
+                                if (!st.HasPatch && chunk.IndexOf("Patched by SpotX", StringComparison.Ordinal) >= 0) st.HasPatch = true;
+                                if (!st.HasAdsOn && chunk.IndexOf("adsEnabled:!0", StringComparison.Ordinal) >= 0) st.HasAdsOn = true;
+                                if (!st.HasLocalhost && chunk.IndexOf("/localhost/", StringComparison.Ordinal) >= 0) st.HasLocalhost = true;
+                                tail = chunk.Length > 64 ? chunk.Substring(chunk.Length - 64) : chunk;
+                            }
+                        }
+                    }
+                }
+            }
+            catch { st.Open = false; }
+            return st;
+        }
+
+        private static bool SpaIsHealthy(SpaState st)
+        {
+            return st.Open && st.HasPortableJs && st.HasPortableCss && st.HasHtmlTags && st.HasConfig && st.HasPatch && !st.HasAdsOn && st.HasLocalhost;
+        }
+
+        /* Auto-réparation : quand Spotify est mis à jour, il remplace App\Apps\xpui.spa par l'original
+           (sans personnalisation ni patch anti-pub). On restaure alors la référence patchée du paquet. */
+        private static bool RepairSpaIfNeeded(string baseDir)
+        {
+            try
+            {
+                string apps = Path.Combine(baseDir, @"App\Apps");
+                string spa = Path.Combine(apps, "xpui.spa");
+                string refSpa = Path.Combine(apps, ReferenceSpaName);
+                SpaState current = InspectSpa(spa);
+                if (SpaIsHealthy(current)) return false;
+                if (!File.Exists(refSpa))
+                {
+                    Log(baseDir, "Auto-réparation impossible : référence " + ReferenceSpaName + " absente du dossier App\\Apps");
+                    return false;
+                }
+                SpaState reference = InspectSpa(refSpa);
+                if (!SpaIsHealthy(reference))
+                {
+                    Log(baseDir, "Auto-réparation impossible : la référence " + ReferenceSpaName + " est invalide");
+                    return false;
+                }
+                // Conserve une copie du fichier remplacé par Spotify (écrasée à chaque réparation).
+                if (File.Exists(spa))
+                {
+                    try { File.Copy(spa, Path.Combine(apps, "xpui.replaced.bak"), true); } catch { }
+                }
+                Exception last = null;
+                for (int attempt = 0; attempt < 5; attempt++)
+                {
+                    try { File.Copy(refSpa, spa, true); last = null; break; }
+                    catch (Exception ex) { last = ex; Thread.Sleep(350); }
+                }
+                if (!SpaIsHealthy(InspectSpa(spa)))
+                {
+                    Log(baseDir, "Auto-réparation xpui.spa échouée" + (last != null ? " : " + last.Message : ""));
+                    return false;
+                }
+                Log(baseDir, "Auto-réparation : xpui.spa remplacé (mise à jour Spotify ?) -> référence " + ReferenceSpaName + " restaurée");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log(baseDir, "Auto-réparation xpui.spa : " + ex.Message);
+                return false;
+            }
+        }
+
+        private static string GetSpotifyVersion(string baseDir)
+        {
+            try
+            {
+                string exe = Path.Combine(baseDir, @"App\Spotify.exe");
+                if (!File.Exists(exe)) return "";
+                FileVersionInfo vi = FileVersionInfo.GetVersionInfo(exe);
+                string v = (vi.ProductVersion ?? "").Trim();
+                if (v.Length == 0) v = (vi.FileVersion ?? "").Trim();
+                if (v.Length > 40) v = v.Substring(0, 40);
+                return v;
+            }
+            catch { return ""; }
+        }
+
         /* Vérifie au lancement que le patch anti-pub SpotX est bien présent dans xpui.js
            (adsEnabled:!0 supprimé + marqueur « Patched by SpotX »). Journal uniquement. */
         private static void LogAdBlockStatus(string baseDir)
         {
             try
             {
-                string spa = Path.Combine(baseDir, @"App\Apps\xpui.spa");
-                if (!File.Exists(spa)) return;
-                bool hasPatch = false, hasAdsOn = false, hasLocalhost = false;
-                using (FileStream fs = new FileStream(spa, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                using (ZipArchive zip = new ZipArchive(fs, ZipArchiveMode.Read))
-                {
-                    ZipArchiveEntry entry = zip.GetEntry("xpui.js");
-                    if (entry == null) return;
-                    string tail = "";
-                    using (StreamReader sr = new StreamReader(entry.Open(), Encoding.UTF8))
-                    {
-                        char[] buf = new char[65536];
-                        int n;
-                        while ((n = sr.Read(buf, 0, buf.Length)) > 0)
-                        {
-                            string chunk = tail + new string(buf, 0, n);
-                            if (!hasPatch && chunk.IndexOf("Patched by SpotX", StringComparison.Ordinal) >= 0) hasPatch = true;
-                            if (!hasAdsOn && chunk.IndexOf("adsEnabled:!0", StringComparison.Ordinal) >= 0) hasAdsOn = true;
-                            if (!hasLocalhost && chunk.IndexOf("/localhost/", StringComparison.Ordinal) >= 0) hasLocalhost = true;
-                            tail = chunk.Length > 64 ? chunk.Substring(chunk.Length - 64) : chunk;
-                        }
-                    }
-                }
-                if (hasPatch && !hasAdsOn && hasLocalhost)
+                SpaState st = InspectSpa(Path.Combine(baseDir, @"App\Apps\xpui.spa"));
+                if (!st.Open) return;
+                if (st.HasPatch && !st.HasAdsOn && st.HasLocalhost)
                     Log(baseDir, "Anti-pub : patch SpotX actif dans xpui.js (pubs audio coupées à la source)");
                 else
-                    Log(baseDir, "Anti-pub : patch SpotX incomplet dans xpui.js (marqueur=" + hasPatch + ", adsEnabled:!0=" + hasAdsOn + ", endpoints=" + hasLocalhost + ")");
+                    Log(baseDir, "Anti-pub : patch SpotX incomplet dans xpui.js (marqueur=" + st.HasPatch + ", adsEnabled:!0=" + st.HasAdsOn + ", endpoints=" + st.HasLocalhost + ")");
             }
             catch (Exception ex) { Log(baseDir, "Anti-pub : vérification impossible (" + ex.Message + ")"); }
         }
 
-        private static void WriteConfigJs(string baseDir, Config cfg, MediaServerInfo media)
+        private static void WriteConfigJs(string baseDir, Config cfg, MediaServerInfo media, bool spaRepaired)
         {
             string spa = Path.Combine(baseDir, @"App\Apps\xpui.spa");
             if (!File.Exists(spa)) return;
@@ -569,7 +670,11 @@ namespace SpotifyPortable
                 "\"panelOpacity\":" + cfg.PanelOpacity + "," +
                 "\"launcherRev\":" + cfg.LauncherRev + "," +
                 "\"mediaPort\":" + (media != null ? media.Port : 0) + "," +
-                "\"mediaToken\":\"" + JsonEscape(media != null ? media.Token : "") + "\"};";
+                "\"mediaToken\":\"" + JsonEscape(media != null ? media.Token : "") + "\"," +
+                "\"launcherVersion\":\"" + JsonEscape(AppVersion) + "\"," +
+                "\"serverVersion\":\"" + JsonEscape(MediaServer.ServerVersion) + "\"," +
+                "\"spotifyVersion\":\"" + JsonEscape(GetSpotifyVersion(baseDir)) + "\"," +
+                "\"spaRepaired\":" + (spaRepaired ? "true" : "false") + "};";
             Exception last = null;
             for (int attempt = 0; attempt < 15; attempt++)
             {
@@ -616,9 +721,10 @@ namespace SpotifyPortable
             if (!File.Exists(appExe)) throw new FileNotFoundException("Spotify.exe est introuvable dans le dossier App.", appExe);
 
             EnsureProfile(baseDir, cfg, fresh);
+            bool spaRepaired = RepairSpaIfNeeded(baseDir);
             SyncPortableAssets(baseDir);
             LogAdBlockStatus(baseDir);
-            WriteConfigJs(baseDir, cfg, media);
+            WriteConfigJs(baseDir, cfg, media, spaRepaired);
 
             string cache = Path.Combine(baseDir, @"Data\Cache");
             StringBuilder cmd = new StringBuilder();

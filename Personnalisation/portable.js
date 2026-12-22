@@ -1,22 +1,26 @@
 /* ==========================================================================
-   Spotify Portable — logique d'interface (portable.js) — v1.4
+   Spotify Portable — logique d'interface (portable.js) — v1.5
    - thèmes (8 palettes + thème auto jour/nuit), 18 fonds photo + 6 fonds
      animés + image personnelle + diaporama ; voile, flou, verre dépoli, lueur
    - panneau « Personnaliser » en onglets (Apparence, Fonds, Effets, Outils,
      Préréglages, Ma musique) avec scène 3D d'aperçu (tilt au pointeur)
    - préréglages (enregistrer / appliquer / exporter / importer) + sauvegarde
      complète (réglages, préréglages, playlists, lecteur, image de fond)
+     + sauvegarde automatique planifiée dans Data\Backups (rotation)
    - minuteur de sommeil avec fondu, mode Zen (Ctrl+Alt+Z), raccourcis lecteur
-   - accueil épuré granulaire : pubs/promos, podcasts & livres audio,
-     onboarding, liens légaux — mais garde TOUJOURS le Wrapped
+   - accueil épuré granulaire : pubs/offres Premium, clips vidéo, concerts,
+     merch, podcasts & livres audio, onboarding, liens légaux — garde TOUJOURS
+     le Wrapped
    - anti-pub permanent : coupures audio neutralisées à la source (patch SpotX
      dans xpui.js) + filet de sécurité (saute la pub ou coupe le son) et
      bannières / boutons Premium masqués en continu, même hors accueil épuré
    - accès Wrapped / Top Titres automatique (année en cours dès novembre)
-   - Ma musique : bibliothèque locale (fichiers + téléchargements YouTube via
-     le serveur local du lanceur), playlists, pochettes, titre/auteur,
-     lecteur intégré qui met Spotify en pause quand il démarre
-   Tout est local, aucune donnée ne quitte l'ordinateur.
+   - Ma musique : bibliothèque locale (fichiers, dossiers avec tags et pochettes,
+     téléchargements YouTube avec choix parmi 5 résultats et file d'attente),
+     playlists avec export/import M3U, lecteur intégré qui met Spotify en pause
+   - entretien : vidage du cache, dossier, mise à jour yt-dlp, vérificateur de
+     version du portable, alerte d'auto-réparation de xpui.spa, À propos
+   Tout est local, aucune donnée ne quitte l'ordinateur (hors YouTube/GitHub).
    ========================================================================== */
 (function () {
   'use strict';
@@ -26,7 +30,7 @@
   /* ------------------------------------------------------------------ */
   /* Constantes                                                          */
   /* ------------------------------------------------------------------ */
-  var VERSION = '1.4';
+  var VERSION = '1.5';
   var STORE_KEY = 'sp_portable_overrides_v2';
   var LEGACY_STORE_KEY = 'sp_portable_overrides_v1';
   var LAST_BASE_KEY = 'sp_portable_last_base_v1';
@@ -37,6 +41,9 @@
   var MEDIA_PLAYLISTS_KEY = 'sp_portable_local_playlists_v1';
   var MEDIA_PLAYER_KEY = 'sp_portable_local_player_v1';
   var MEDIA_SORT_KEY = 'sp_portable_lib_sort_v1';
+  var AUTO_BACKUP_KEY = 'sp_portable_autobackup_v1';
+  var DISCORD_KEEP_KEY = 'sp_portable_discord_keep_v1';
+  var LYRICS_ONLINE_KEY = 'sp_portable_lyrics_online_v1';
   var DEFAULT_WALLPAPER = 'montagne';
   var DEFAULT_OPACITY = 50;
   var DEFAULT_DIM = 12;
@@ -45,7 +52,8 @@
   var AUTO_DAY_START = 7;
   var AUTO_DAY_END = 19;
 
-  var CLEAN_PARTS = ['ads', 'podcasts', 'onboarding', 'legal'];
+  var CLEAN_PARTS = ['ads', 'clips', 'concerts', 'merch', 'podcasts', 'onboarding', 'legal'];
+  var CLEAN_PART_DEFAULTS = { ads: true, clips: true, concerts: true, merch: true, podcasts: true, onboarding: true, legal: true };
   /* Anti-pub permanent : blocs publicitaires masqués en continu (voir aussi portable.css). */
   var AD_SELECTORS = '[data-testid="home-ads-container"], [data-testid="ads-container"], [data-testid="ad-banner"], [data-testid="scroll-card-ad"], [data-testid="leaderboard-ad-element"], #leaderboard-ad-element, [data-testid="upgrade-button"], [data-testid="premium-upsell"], [data-testid="upgrade-cta"]';
   var AD_TICK_MS = 500;
@@ -61,7 +69,7 @@
     reduceMotion: true,
     hideCanvas: true,
     cleanHome: true,
-    cleanParts: { ads: true, podcasts: true, onboarding: true, legal: true },
+    cleanParts: { ads: true, clips: true, concerts: true, merch: true, podcasts: true, onboarding: true, legal: true },
     wallpaper: DEFAULT_WALLPAPER,
     panelOpacity: DEFAULT_OPACITY,
     wallDim: DEFAULT_DIM,
@@ -147,10 +155,13 @@
   ];
   var MEDIA_EXTS = ['mp3', 'm4a', 'mp4', 'm4v', 'webm', 'ogg', 'oga', 'opus', 'wav', 'flac', 'aac', 'mov'];
   var SUBTOGGLES = [
-    { part: 'ads', title: 'Pubs, promos et concerts', desc: 'Bannières, offres Premium, concerts et merch' },
+    { part: 'ads', title: 'Pubs et offres Premium', desc: 'Bannières, cartes pubs, boutons et offres Premium' },
+    { part: 'clips', title: 'Clips vidéo', desc: 'Sections, cartes et résultats de clips musicaux' },
+    { part: 'concerts', title: 'Concerts et événements', desc: 'Concerts, festivals et billetterie' },
+    { part: 'merch', title: 'Merch et marchandise', desc: 'Boutiques et produits dérivés d\u2019artistes' },
     { part: 'podcasts', title: 'Podcasts et livres audio', desc: 'Sections, cartes, onglets et résultats podcasts' },
     { part: 'onboarding', title: 'Onboarding et conseils', desc: '« Pour commencer », checklist 1/5, astuces' },
-    { part: 'legal', title: 'Liens d’assistance et légaux', desc: 'Nettoie le pied de la barre latérale' }
+    { part: 'legal', title: 'Liens d\u2019assistance et légaux', desc: 'Nettoie le pied de la barre latérale' }
   ];
   var SLEEP_CHOICES = [15, 30, 45, 60, 90, 120];
   var SLEEP_FADE_MS = 20000;
@@ -181,6 +192,8 @@
     tools: ic('<circle cx="12" cy="13.2" r="7.3"/><path d="M12 9.6v3.6l2.4 1.7M9.6 2.8h4.8"/>'),
     presets: ic('<path d="M6.5 3.5h11a1 1 0 0 1 1 1V20.5l-6.5-4-6.5 4V4.5a1 1 0 0 1 1-1z"/><path d="M9.5 8.5h5"/>'),
     music: ic('<path d="M9.5 17.5V5.8l9.5-2.1v11.6"/><circle cx="6.8" cy="17.8" r="2.7"/><circle cx="16.3" cy="15.6" r="2.2"/>'),
+    lyrics: ic('<path d="M4.5 5.5h15v10.5h-8.2L7 19.5v-3.5H4.5z"/><path d="M8 9.2h8M8 12.2h5.5"/>'),
+    refresh: ic('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.2h-4.2"/>'),
     play: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.8v14.4l11.5-7.2z" fill="currentColor"/></svg>',
     pause: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.4" y="4.8" width="4.1" height="14.4" rx="1.1" fill="currentColor"/><rect x="13.5" y="4.8" width="4.1" height="14.4" rx="1.1" fill="currentColor"/></svg>',
     prev: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5.2" width="2.2" height="13.6" rx="1" fill="currentColor"/><path d="M19.2 5.8v12.4L9.4 12z" fill="currentColor"/></svg>',
@@ -205,8 +218,14 @@
     podcastsLabel: /podcast|épisode|episode|audiobook|livres?[- ]audio|émission|emission/i,
     podcastsType: /^(podcast|podcast vidéo|épisode|episode|livre audio|livres audio|audiobook)\b/i,
     podcastsHref: /(?:^|\/)(show|episode|episodes|audiobook|audiobooks)(?:\/|$)/i,
-    adsLabel: /concert|merch|marchandise|événement|evenement|event|billet|ticket|premium|abonnement|offre|upsell|annonce|publicit|sponsoris|sponsored|vidéo|video|\bclips?\b/i,
-    adsHref: /(?:^|\/)(concert|concerts|merch)(?:\/|$)/i,
+    clipsLabel: /\bclips?\b|vid[ée]os?|music video|vid[ée]o musicale/i,
+    concertsLabel: /concert|festival|billetterie|billets?|tickets?|[ée]v[ée]nements?\b|\bevents?\b|pr[èe]s de chez (?:toi|vous|moi)|near you|live near/i,
+    merchLabel: /\bmerch\b|marchandise|boutique|produits? d[ée]riv[ée]s?|\bshop\b/i,
+    adsLabel: /premium|abonnement|offre|upsell|annonce|publicit|sponsoris|sponsored|promo(?:tion)?\b|essai gratuit|free trial/i,
+    adsHref: /(?:^|\/)(premium|upgrade)(?:\/|$)/i,
+    concertsHref: /(?:^|\/)(concert|concerts|festival|festivals)(?:\/|$)/i,
+    merchHref: /(?:^|\/)(merch)(?:\/|$)/i,
+    clipsHref: /(?:^|\/)(clips?)(?:\/|$)/i,
     onboardingLabel: /pour commencer|get started|onboarding/i
   };
   var ONBOARDING_TEXT = /pour commencer|afficher d['’]autres conseils|show more tips|get started|commencer avec|essayez le mini|try the mini/i;
@@ -357,6 +376,208 @@
     return out;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* v1.5 : fonctions pures (recherche, M3U, sauvegarde auto, versions)  */
+  /* ------------------------------------------------------------------ */
+
+  /* Normalise les résultats renvoyés par /search : { query, items: [{ id, title, channel, duration, url }] }. */
+  function normalizeSearchResults(raw, query) {
+    var out = [];
+    var list = (raw && Array.isArray(raw.results)) ? raw.results : (Array.isArray(raw) ? raw : []);
+    for (var i = 0; i < list.length && out.length < 8; i++) {
+      var r = list[i];
+      if (!r || typeof r !== 'object') continue;
+      var id = String(r.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20);
+      var title = cleanTrackText(r.title, 160);
+      if (id.length < 6 || !title) continue;
+      var url = String(r.url || '');
+      if (!/^https?:\/\//i.test(url)) url = 'https://www.youtube.com/watch?v=' + id;
+      out.push({
+        id: id, title: title,
+        channel: cleanTrackText(r.channel || '', 80),
+        duration: Math.max(0, Number(r.duration) || 0),
+        url: url
+      });
+    }
+    return { query: cleanTrackText(query || '', 160), items: out };
+  }
+
+  /* M3U : export / import de playlists locales. */
+  function m3uSafeLine(v) {
+    return String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim();
+  }
+
+  function buildM3U(playlist, tracks) {
+    var pl = playlist || {};
+    var list = Array.isArray(tracks) ? tracks : [];
+    var byId = {};
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].id) byId[list[i].id] = list[i];
+    var lines = ['#EXTM3U'];
+    if (m3uSafeLine(pl.name)) lines.push('#PLAYLIST:' + m3uSafeLine(pl.name));
+    var ids = Array.isArray(pl.trackIds) ? pl.trackIds : [];
+    for (var j = 0; j < ids.length; j++) {
+      var t = byId[ids[j]];
+      if (!t) continue;
+      var display = t.artist ? (m3uSafeLine(t.artist) + ' - ' + m3uSafeLine(t.title)) : m3uSafeLine(t.title);
+      lines.push('#EXTINF:' + Math.max(0, Math.round(Number(t.duration) || 0)) + ',' + display);
+      lines.push('#SP-PORTABLE-ID:' + t.id);
+      var ext = String(t.ext || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      lines.push('Data/LocalMusic/files/' + t.id + (ext ? '.' + ext : ''));
+    }
+    return lines.join('\n') + '\n';
+  }
+
+  function parseM3U(text) {
+    var out = { name: '', entries: [] };
+    var lines = String(text == null ? '' : text).replace(/^\uFEFF/, '').split(/\r?\n/);
+    var cur = null;
+    function pushCur() { if (cur && (cur.id || cur.location || cur.title)) out.entries.push(cur); cur = null; }
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      if (line.charAt(0) === '#') {
+        if (/^#EXTM3U\b/i.test(line)) continue;
+        if (/^#PLAYLIST:/i.test(line)) { out.name = cleanPlaylistName(line.slice(10).trim().replace(/^"|"$/g, '')); continue; }
+        if (/^#EXTINF:/i.test(line)) {
+          pushCur();
+          cur = { id: '', title: '', artist: '', duration: 0, location: '' };
+          var rest = line.slice(8);
+          var comma = rest.indexOf(',');
+          if (comma >= 0) {
+            cur.duration = Math.max(0, toInt(rest.slice(0, comma).split(/\s+/)[0], 0));
+            var disp = rest.slice(comma + 1).trim();
+            var dash = disp.indexOf(' - ');
+            if (dash > 0) { cur.artist = disp.slice(0, dash).trim(); cur.title = disp.slice(dash + 3).trim(); }
+            else cur.title = disp;
+          }
+          continue;
+        }
+        if (/^#SP-PORTABLE-ID:/i.test(line)) {
+          if (!cur) cur = { id: '', title: '', artist: '', duration: 0, location: '' };
+          cur.id = line.slice(16).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+          continue;
+        }
+        continue;
+      }
+      if (!cur) cur = { id: '', title: '', artist: '', duration: 0, location: '' };
+      cur.location = line;
+      pushCur();
+    }
+    pushCur();
+    if (out.entries.length > 500) out.entries = out.entries.slice(0, 500);
+    return out;
+  }
+
+  function m3uLocateTrack(entry, tracks) {
+    var list = Array.isArray(tracks) ? tracks : [];
+    var i;
+    if (entry && entry.id) { for (i = 0; i < list.length; i++) if (list[i] && list[i].id === entry.id) return list[i]; }
+    var wantTitle = normalizeArtistName(entry && entry.title || '');
+    var wantArtist = normalizeArtistName(entry && entry.artist || '');
+    if (wantTitle) {
+      for (i = 0; i < list.length; i++) {
+        if (!list[i]) continue;
+        var tt = normalizeArtistName(list[i].title || ''), aa = normalizeArtistName(list[i].artist || '');
+        if (tt === wantTitle && (!wantArtist || aa === wantArtist)) return list[i];
+      }
+    }
+    // Repli : nom de fichier (sans extension) identique à l'identifiant ou au titre.
+    var loc = String(entry && entry.location || '').split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,5}$/i, '').toLowerCase();
+    if (loc) {
+      for (i = 0; i < list.length; i++) {
+        if (!list[i]) continue;
+        if (String(list[i].id || '').toLowerCase() === loc) return list[i];
+        if (normalizeArtistName(list[i].title || '') === normalizeArtistName(loc)) return list[i];
+      }
+    }
+    return null;
+  }
+
+  /* Associe les entrées d'un M3U importé aux morceaux de la bibliothèque. */
+  function matchM3U(parsed, tracks) {
+    var list = Array.isArray(tracks) ? tracks : [];
+    var p = parsed || {};
+    var ids = [], seen = {}, missing = 0;
+    var entries = Array.isArray(p.entries) ? p.entries : [];
+    for (var i = 0; i < entries.length; i++) {
+      var t = m3uLocateTrack(entries[i], list);
+      if (!t) { missing++; continue; }
+      if (seen[t.id]) continue;
+      seen[t.id] = true;
+      ids.push(t.id);
+      if (ids.length >= 500) break;
+    }
+    return { name: cleanPlaylistName(p.name || ''), trackIds: ids, missing: missing };
+  }
+
+  /* Sauvegarde automatique dans Data\Backups (rotation des fichiers auto-). */
+  var AUTO_BACKUP_DAYS = [1, 7, 30];
+  function normalizeAutoBackup(raw) {
+    raw = (raw && typeof raw === 'object') ? raw : {};
+    var days = toInt(raw.everyDays, 7);
+    if (AUTO_BACKUP_DAYS.indexOf(days) < 0) days = 7;
+    return {
+      enabled: raw.enabled !== false,
+      everyDays: days,
+      lastAt: Math.max(0, Number(raw.lastAt) || 0),
+      lastName: typeof raw.lastName === 'string' ? raw.lastName.slice(0, 80) : ''
+    };
+  }
+  function autoBackupDue(prefs, nowMs) {
+    var p = normalizeAutoBackup(prefs);
+    if (!p.enabled) return false;
+    var now = Number(nowMs) || 0;
+    if (!(p.lastAt > 0)) return true;
+    return now - p.lastAt >= p.everyDays * 86400000;
+  }
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+  function autoBackupFilename(date, kind) {
+    var d = date || new Date();
+    return (kind === 'manuel' ? 'manuel-' : 'auto-') + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + '.json';
+  }
+  function rotateBackupNames(names, maxAuto) {
+    var max = Math.max(1, toInt(maxAuto, 12));
+    var autos = (Array.isArray(names) ? names : []).filter(function (n) { return /^auto-\d{8}-\d{6}(?:-\d+)?\.json$/i.test(String(n || '')); });
+    autos.sort(function (a, b) { return String(b).toLowerCase().localeCompare(String(a).toLowerCase()); });
+    return autos.slice(max);
+  }
+
+  /* Versions : compare « 1.5.0 » et « v1.5 » ; détecte une release plus récente. */
+  function versionParts(v) {
+    var s = String(v == null ? '' : v).trim().replace(/^v/i, '');
+    var m = s.match(/\d+/g);
+    return m ? m.map(function (x) { return parseInt(x, 10) || 0; }) : [0];
+  }
+  function compareVersions(a, b) {
+    var pa = versionParts(a), pb = versionParts(b), n = Math.max(pa.length, pb.length);
+    for (var i = 0; i < n; i++) {
+      var x = i < pa.length ? pa[i] : 0, y = i < pb.length ? pb[i] : 0;
+      if (x !== y) return x < y ? -1 : 1;
+    }
+    return 0;
+  }
+  function normalizeRelease(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var latest = String(raw.latest || raw.tag || '').replace(/^v/i, '').trim();
+    if (!/^\d+(?:\.\d+)*$/.test(latest)) return null;
+    var url = String(raw.url || '');
+    if (!/^https:\/\/github\.com\/Code80123\/spotify-portable/i.test(url)) url = 'https://github.com/Code80123/spotify-portable/releases';
+    return {
+      tag: String(raw.tag || ('v' + latest)).slice(0, 40),
+      latest: latest,
+      url: url,
+      name: cleanTrackText(raw.name || '', 120),
+      publishedAt: cleanTrackText(raw.publishedAt || '', 40),
+      notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 6000) : ''
+    };
+  }
+  function spotifyVersionLabel(cfgSpotify, userAgent) {
+    var v = String(cfgSpotify || '').trim();
+    if (v) return v;
+    var m = String(userAgent || '').match(/Spotify\/([0-9]+(?:\.[0-9]+)*)/i);
+    return m ? m[1] : '';
+  }
+
   function normalizeHex(v) {
     if (typeof v !== 'string') return null;
     v = v.trim().toLowerCase();
@@ -391,9 +612,13 @@
   function normalizeCleanParts(v, fallback) {
     fallback = fallback || DEFAULTS.cleanParts;
     var out = {};
+    // Migration douce : les réglages v1.4 n'avaient que « ads » pour pubs + clips + concerts + merch.
+    var legacyAds = (v && typeof v.ads === 'boolean') ? v.ads : null;
     for (var i = 0; i < CLEAN_PARTS.length; i++) {
       var k = CLEAN_PARTS[i];
-      out[k] = (v && typeof v[k] === 'boolean') ? v[k] : !!fallback[k];
+      if (v && typeof v[k] === 'boolean') out[k] = v[k];
+      else if (legacyAds !== null && (k === 'clips' || k === 'concerts' || k === 'merch')) out[k] = legacyAds;
+      else out[k] = !!fallback[k];
     }
     return out;
   }
@@ -547,7 +772,22 @@
     label = String(label || '');
     if (RX.podcastsLabel.test(label)) return 'podcasts';
     if (RX.onboardingLabel.test(label)) return 'onboarding';
+    if (RX.concertsLabel.test(label)) return 'concerts';
+    if (RX.merchLabel.test(label)) return 'merch';
+    if (RX.clipsLabel.test(label)) return 'clips';
     if (RX.adsLabel.test(label)) return 'ads';
+    return null;
+  }
+
+  /* Catégorie d'un lien (href) : podcasts, concerts, merch, clips ou ads (null sinon). */
+  function classifyHref(href) {
+    var path = String(href || '').split('?')[0].split('#')[0];
+    if (!path) return null;
+    if (RX.podcastsHref.test(path)) return 'podcasts';
+    if (RX.concertsHref.test(path)) return 'concerts';
+    if (RX.merchHref.test(path)) return 'merch';
+    if (RX.clipsHref.test(path)) return 'clips';
+    if (RX.adsHref.test(path)) return 'ads';
     return null;
   }
 
@@ -638,9 +878,28 @@
       panelOpacity: clampOpacity(c.panelOpacity),
       memoryMode: c.memoryMode !== false,
       mediaPort: toInt(c.mediaPort, 0),
-      mediaToken: typeof c.mediaToken === 'string' ? c.mediaToken : ''
+      mediaToken: typeof c.mediaToken === 'string' ? c.mediaToken : '',
+      launcherVersion: typeof c.launcherVersion === 'string' ? c.launcherVersion : '',
+      serverVersion: typeof c.serverVersion === 'string' ? c.serverVersion : '',
+      spotifyVersion: typeof c.spotifyVersion === 'string' ? c.spotifyVersion : '',
+      spaRepaired: c.spaRepaired === true
     };
   }
+
+  var NEWS = [
+    ['Paroles', 'Le bouton « Paroles » affiche les paroles du morceau en cours, synchronisées quand elles le sont : lecteur « Ma musique », fichier .lrc/.txt, tags du morceau ou LRCLIB.'],
+    ['Barre « Ma musique » repensée', 'Le lecteur local remplace la barre Spotify en bas de la fenêtre : plate, sans dégradé, avec les contrôles au centre.'],
+    ['Anti-pause Discord', 'En appel vocal Discord, Spotify reprend automatiquement la lecture après la pause automatique des 30 s.'],
+    ['Mise à jour GitHub', 'Une bannière « Mettre à jour » apparaît dès qu\u2019une version plus récente est publiée sur GitHub (vérifiée au lancement).'],
+    ['Auto-réparation', 'Si une mise à jour de Spotify remplace xpui.spa, la version patchée du paquet est restaurée au lancement et une alerte s\u2019affiche ici.'],
+    ['Recherche YouTube', 'Tape un nom de titre : choisis parmi 5 résultats (titre, durée, vignette) avant de télécharger.'],
+    ['File d\u2019attente', 'Ajoute plusieurs liens ou titres d\u2019affilée : chaque téléchargement attend son tour et s\u2019annule individuellement.'],
+    ['Import par dossier', 'Importe des dossiers entiers (ou dépose-les) : titre, artiste et pochette sont lus dans les tags MP3, M4A et FLAC.'],
+    ['Playlists M3U', 'Exporte et importe tes playlists locales au format .m3u.'],
+    ['Sauvegarde automatique', 'Copies JSON planifiées dans Data\\Backups, avec rotation des 12 dernières sauvegardes automatiques.'],
+    ['Entretien & mises à jour', 'Vide le cache ou ouvre le dossier depuis le panneau, mets à jour yt-dlp en un clic et vérifie la dernière version du portable.'],
+    ['Accueil épuré plus fin', 'Clips vidéo, concerts et merch se règlent séparément des publicités et offres Premium.']
+  ];
 
   function applyKnown(target, src) {
     if (!src || typeof src !== 'object') return target;
@@ -1009,9 +1268,212 @@
     if (!btn) return false;
     var label = (btn.getAttribute('aria-label') || '') + ' ' + (btn.getAttribute('title') || '');
     if (/pause|arrêter|arret|stop\b/i.test(label)) {
+      discordKeep.suppressUntil = Date.now() + 8000;
       try { btn.click(); return true; } catch (e) { }
     }
     return false;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Anti-pause Discord : en vocal, Discord met Spotify en pause après    */
+  /* ~30 s de micro transmis. Si Spotify est mis en pause sans geste de   */
+  /* l'utilisateur pendant que Discord utilise le micro, on relance.      */
+  /* ------------------------------------------------------------------ */
+  var discordKeep = {
+    enabled: true, playing: false, playSince: 0, lastInputAt: 0, suppressUntil: 0,
+    pending: 0, rescues: 0, lastRescueAt: 0, voiceCache: false, voiceCacheAt: 0,
+    voiceOverride: null, nearEndOverride: null, hooked: false, timer: null
+  };
+
+  function loadDiscordKeep() {
+    try {
+      var v = window.localStorage.getItem(DISCORD_KEEP_KEY);
+      discordKeep.enabled = v === null ? true : v === '1';
+    } catch (e) { discordKeep.enabled = true; }
+  }
+
+  function saveDiscordKeep() {
+    try { window.localStorage.setItem(DISCORD_KEEP_KEY, discordKeep.enabled ? '1' : '0'); } catch (e) { }
+  }
+
+  function spotifyPlayButton() {
+    return document.querySelector('[data-testid="control-button-playpause"]');
+  }
+
+  function spotifyPlayState(label) {
+    label = String(label || '');
+    if (!label.trim()) return null;
+    if (/pause|arrêter|arret|stop\b/i.test(label)) return true;
+    if (/lecture|play|lire|reprendre/i.test(label)) return false;
+    return null;
+  }
+
+  function parseClock(s) {
+    var m = /(\d+):(\d+)/.exec(String(s || '').trim());
+    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : -1;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Paroles : analyse LRC et ligne active (fonctions pures)             */
+  /* ------------------------------------------------------------------ */
+  function cleanLyricsText(s) {
+    if (s == null) return '';
+    s = String(s).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    return s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  /* Analyse un texte LRC (horodatages [mm:ss.xx], [offset:ms]) ou des paroles simples.
+     Retourne { synced: bool, lines: [{ t: secondes|null, text }] }. */
+  function parseLrc(raw) {
+    var text = cleanLyricsText(raw);
+    if (!text) return { synced: false, lines: [] };
+    var offset = 0;
+    var rawLines = text.split('\n');
+    var synced = [];
+    var rxStamp = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+    var metaRx = /^\s*\[([a-zA-Z#]+):([^\]]*)\]\s*$/;
+    for (var i = 0; i < rawLines.length; i++) {
+      var line = rawLines[i];
+      var meta = metaRx.exec(line);
+      if (meta) {
+        if (meta[1].toLowerCase() === 'offset') offset = toInt(String(meta[2]).trim(), 0) || 0;
+        continue;
+      }
+      var m, pos = 0, stamps = [];
+      rxStamp.lastIndex = 0;
+      while ((m = rxStamp.exec(line)) !== null) {
+        if (line.slice(pos, m.index).trim().length > 0) break; // horodatages uniquement en tête de ligne
+        var frac = m[3] ? parseInt(m[3], 10) / Math.pow(10, m[3].length) : 0;
+        stamps.push(parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + frac);
+        pos = rxStamp.lastIndex;
+      }
+      if (!stamps.length) continue;
+      var body = line.slice(pos).trim();
+      for (var k = 0; k < stamps.length; k++) synced.push({ t: Math.max(0, stamps[k] - offset / 1000), text: body });
+    }
+    if (synced.length >= 1) {
+      synced.sort(function (a, b) { return a.t - b.t; });
+      return { synced: true, lines: synced };
+    }
+    var plain = [];
+    for (var j = 0; j < rawLines.length; j++) {
+      var l = rawLines[j];
+      if (metaRx.test(l)) continue; // métadonnées LRC sans horodatage ([ar:…], [ti:…])
+      plain.push({ t: null, text: l.replace(/\s+$/, '') });
+    }
+    while (plain.length && !plain[0].text.trim()) plain.shift();
+    while (plain.length && !plain[plain.length - 1].text.trim()) plain.pop();
+    return { synced: false, lines: plain };
+  }
+
+  /* Index de la ligne active pour une position en secondes (-1 avant la première ligne). */
+  function lyricsLineAt(lines, sec) {
+    if (!lines || !lines.length) return -1;
+    if (sec === null || sec === undefined || isNaN(sec)) return -1;
+    var lo = 0, hi = lines.length - 1, ans = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (lines[mid].t <= sec + 0.05) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return ans;
+  }
+
+  function lyricsTrackKey(t) {
+    return String((t && t.title) || '').trim().toLowerCase() + '|' + String((t && t.artist) || '').trim().toLowerCase();
+  }
+
+  function spotifyIsPlaying(btn) {
+    btn = btn || spotifyPlayButton();
+    if (!btn) return null;
+    var label = String(btn.getAttribute('aria-label') || '') + ' ' + String(btn.getAttribute('title') || '');
+    return spotifyPlayState(label);
+  }
+
+  function spotifyNearTrackEnd() {
+    try {
+      var p = document.querySelector('[data-testid="playback-position"]');
+      var d = document.querySelector('[data-testid="playback-duration"]');
+      if (!p || !d) return false;
+      var pos = parseClock(p.textContent), dur = parseClock(d.textContent);
+      if (pos < 0 || dur <= 0) return false;
+      return (dur - pos) <= 2;
+    } catch (e) { return false; }
+  }
+
+  function discordVoiceActive() {
+    if (discordKeep.voiceOverride !== null) return Promise.resolve(!!discordKeep.voiceOverride);
+    var now = Date.now();
+    if (now - discordKeep.voiceCacheAt < 3500) return Promise.resolve(!!discordKeep.voiceCache);
+    if (!mediaUi.online || !launcherCfg.mediaPort) return Promise.resolve(false);
+    return mediaFetch('/discord-voice', {}, 4000).then(function (j) {
+      discordKeep.voiceCache = !!(j && j.active);
+      discordKeep.voiceCacheAt = Date.now();
+      return discordKeep.voiceCache;
+    }).catch(function () {
+      discordKeep.voiceCache = false;
+      discordKeep.voiceCacheAt = Date.now();
+      return false;
+    });
+  }
+
+  function resumeSpotifyAfterDiscord() {
+    discordKeep.pending = 0;
+    if (!discordKeep.enabled) return;
+    if (Date.now() - discordKeep.lastInputAt < 2500) return;
+    var btn = spotifyPlayButton();
+    if (!btn || spotifyIsPlaying(btn) !== false) return;
+    try { btn.click(); } catch (e) { return; }
+    discordKeep.rescues++;
+    discordKeep.lastRescueAt = Date.now();
+    discordKeep.suppressUntil = Date.now() + 4000;
+    syncDiscordKeepUi();
+  }
+
+  function discordKeepTick() {
+    var now = Date.now();
+    var btn = spotifyPlayButton();
+    var playing = spotifyIsPlaying(btn);
+    if (playing === null) return;
+    if (playing) {
+      if (!discordKeep.playing) discordKeep.playSince = now;
+      discordKeep.playing = true;
+      return;
+    }
+    if (!discordKeep.playing) return;
+    discordKeep.playing = false;
+    if (!discordKeep.enabled) return;
+    if (now < discordKeep.suppressUntil) return;
+    if (now - discordKeep.lastInputAt < 2500) return;       // clic / touche : c'est l'utilisateur
+    if (now - discordKeep.playSince < 5000) return;         // lecture trop courte
+    if (mp.id && mediaAudio && !mediaAudio.paused) return;  // lecteur local actif
+    var nearEnd = discordKeep.nearEndOverride === null ? spotifyNearTrackEnd() : !!discordKeep.nearEndOverride;
+    if (nearEnd) return;                                    // fin de morceau / de file
+    discordVoiceActive().then(function (voice) {
+      if (!voice) return;
+      if (!discordKeep.enabled || discordKeep.playing) return;
+      if (Date.now() - discordKeep.lastInputAt < 2500) return;
+      if (discordKeep.pending) clearTimeout(discordKeep.pending);
+      discordKeep.pending = setTimeout(resumeSpotifyAfterDiscord, 650);
+    });
+  }
+
+  function startDiscordKeep() {
+    loadDiscordKeep();
+    if (discordKeep.hooked) return;
+    discordKeep.hooked = true;
+    var mark = function () { discordKeep.lastInputAt = Date.now(); };
+    var evs = ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'wheel'];
+    for (var i = 0; i < evs.length; i++) window.addEventListener(evs[i], mark, true);
+    discordKeep.timer = setInterval(discordKeepTick, 1000);
+    setTimeout(discordKeepTick, 900);
+  }
+
+  function syncDiscordKeepUi() {
+    if (els.discordKeep) els.discordKeep.checked = !!discordKeep.enabled;
+    if (els.discordCount) {
+      var n = discordKeep.rescues;
+      setText(els.discordCount, n <= 0 ? 'Aucune reprise' : (n + (n > 1 ? ' reprises' : ' reprise')));
+    }
   }
 
   function restoreLocalVolume() {
@@ -1137,16 +1599,15 @@
     return false;
   }
 
-  /* Retourne la catégorie indésirable d'une carte ('podcasts' | 'ads' | null). */
+  /* Retourne la catégorie indésirable d'une carte ('podcasts' | 'concerts' | 'merch' | 'clips' | 'ads' | null). */
   function cardCategory(card) {
     if (!card || !card.querySelectorAll) return null;
     var links = card.querySelectorAll('a[href]');
     for (var i = 0; i < links.length; i++) {
       var href = links[i].getAttribute('href') || '';
       if (KEEP_HREF.test(href)) return null;
-      var path = href.split('?')[0].split('#')[0];
-      if (RX.podcastsHref.test(path)) return 'podcasts';
-      if (RX.adsHref.test(path)) return 'ads';
+      var cat = classifyHref(href);
+      if (cat) return cat;
     }
     var sub = card.querySelector('[class*="card__subtitle"], [data-encore-id="text"] + [data-encore-id="text"]');
     if (sub && RX.podcastsType.test((sub.textContent || '').trim())) return 'podcasts';
@@ -1222,26 +1683,30 @@
       }
     }
 
-    // 5) Podcasts / livres audio : onglets et résultats de recherche
+    // 5) Podcasts / livres audio : onglets
     if (partOn('podcasts')) {
       var tabs = root.querySelectorAll('[role="tab"]');
       for (var t = 0; t < tabs.length; t++) {
         var tt = (tabs[t].textContent || '').trim();
         if (RX.podcastsLabel.test(tt)) markHidden(tabs[t], true);
       }
-      var sp = root.querySelector('[data-testid="search-page"]');
-      if (sp) {
-        var scards = sp.querySelectorAll('[data-encore-id="card"]');
-        for (var sc = 0; sc < scards.length; sc++) {
-          if (cardCategory(scards[sc]) === 'podcasts') markHidden(scards[sc], true);
-        }
-        var rows = sp.querySelectorAll('[role="row"], [role="listitem"], [data-testid="search-result-row"]');
-        for (var r = 0; r < rows.length; r++) {
-          var row = rows[r];
-          if (row.closest('[data-encore-id="card"]')) continue;
-          if (row.querySelector('[role="row"], [role="listitem"]')) continue;
-          if (cardCategory(row) === 'podcasts') markHidden(row, true);
-        }
+    }
+
+    // 6) Recherche : cartes et lignes classées par catégorie (podcasts, clips, concerts, merch, pubs)
+    var sp = root.querySelector('[data-testid="search-page"]');
+    if (sp) {
+      var scards = sp.querySelectorAll('[data-encore-id="card"]');
+      for (var sc = 0; sc < scards.length; sc++) {
+        var scc = cardCategory(scards[sc]);
+        markHidden(scards[sc], !!(scc && partOn(scc)));
+      }
+      var rows = sp.querySelectorAll('[role="row"], [role="listitem"], [data-testid="search-result-row"]');
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        if (row.closest('[data-encore-id="card"]')) continue;
+        if (row.querySelector('[role="row"], [role="listitem"]')) continue;
+        var rc = cardCategory(row);
+        markHidden(row, !!(rc && partOn(rc)));
       }
     }
   }
@@ -1500,6 +1965,16 @@
         '</header>' +
         '<div class="sp-tabs" role="tablist" aria-label="Sections du studio" data-sp-tabbar>' + tabsHtml + '<span class="sp-tab-ink" data-sp-tab-ink aria-hidden="true"></span></div>' +
         '<div class="sp-body" data-sp-body>' +
+          '<div class="sp-repair" data-sp-repair hidden>' +
+            '<span class="sp-repair-ico" aria-hidden="true">' + UI.check + '</span>' +
+            '<div class="sp-repair-copy"><b>xpui.spa restauré automatiquement</b><span>Spotify avait remplacé le fichier de personnalisation (mise à jour). Le paquet a été remis en état ; tes réglages et ta musique sont intacts.</span></div>' +
+            '<button type="button" class="sp-icon-btn sp-repair-close" data-sp-repair-close title="Masquer" aria-label="Masquer l\u2019alerte">' + UI.x + '</button>' +
+          '</div>' +
+          '<div class="sp-update-banner" data-sp-update-banner hidden>' +
+            '<span class="sp-update-banner-ico" aria-hidden="true">' + UI.down + '</span>' +
+            '<div class="sp-update-banner-copy"><b data-sp-update-banner-title>Nouvelle version disponible</b><span data-sp-update-banner-sub></span></div>' +
+            '<button type="button" class="sp-mini-btn sp-update-banner-btn" data-sp-update-go>Mettre à jour</button>' +
+          '</div>' +
 
           /* ------------------------------ APPARENCE ------------------------------ */
           '<section class="sp-tabpanel" id="sp-tab-look" data-sp-tabpanel="look" role="tabpanel" aria-labelledby="sp-tab-btn-look">' +
@@ -1633,6 +2108,17 @@
               '<div data-sp-sleep-fade></div>' +
               '<div class="sp-hint" data-sp-sleep-note></div>' +
             '</div>' +
+            '<div class="sp-block" data-sp-discord>' +
+              '<div class="sp-block-head"><div class="sp-label">Appels Discord</div><span class="sp-count" data-sp-discord-count>Aucune reprise</span></div>' +
+              '<label class="sp-check"><input type="checkbox" data-sp-discord-keep><span class="sp-check-box">' + UI.check + '</span><span>Continuer la lecture pendant les appels vocaux Discord</span></label>' +
+              '<div class="sp-hint">En vocal, Discord met Spotify en pause après 30 s de micro transmis. Cette option relance la lecture automatiquement si Spotify est mis en pause pendant que Discord utilise ton micro.</div>' +
+            '</div>' +
+            '<div class="sp-block" data-sp-lyrics-tools>' +
+              '<div class="sp-block-head"><div class="sp-label">Paroles</div><span class="sp-count" data-sp-lyrics-count>Panneau latéral</span></div>' +
+              '<button type="button" class="sp-mini-btn sp-mini-grow" data-sp-action="lyrics">' + UI.lyrics + '&nbsp;<span>Afficher les paroles</span></button>' +
+              '<label class="sp-check"><input type="checkbox" data-sp-lyrics-online><span class="sp-check-box">' + UI.check + '</span><span>Rechercher les paroles en ligne (LRCLIB)</span></label>' +
+              '<div class="sp-hint">Le bouton « Paroles » (à côté de « Personnaliser » ou dans le lecteur « Ma musique ») ouvre un panneau avec les paroles du morceau en cours : fichier importé (.lrc/.txt), tags du fichier, puis LRCLIB si la recherche en ligne est activée. Les morceaux du lecteur « Ma musique » peuvent recevoir un fichier de paroles ; sans connexion, seules les paroles locales sont disponibles.</div>' +
+            '</div>' +
             '<div class="sp-block">' +
               '<div class="sp-block-head"><div class="sp-label">Récap de l\u2019année</div><span class="sp-count" data-sp-wrapped-year></span></div>' +
               '<div class="sp-field-row">' +
@@ -1640,6 +2126,18 @@
                 '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-grow" data-sp-action="topsongs"><span data-sp-top-label>Ton Top Titres</span></button>' +
               '</div>' +
               '<div class="sp-hint" data-sp-wrapped-hint></div>' +
+            '</div>' +
+            '<div class="sp-block">' +
+              '<div class="sp-block-head"><div class="sp-label">Entretien</div><span class="sp-count" data-sp-cache-size>Cache —</span></div>' +
+              '<div class="sp-field-row">' +
+                '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-grow" data-sp-clear-cache>Vider le cache</button>' +
+                '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-grow" data-sp-open-folder>Ouvrir le dossier</button>' +
+              '</div>' +
+              '<div class="sp-maint-confirm" data-sp-clear-confirm hidden>' +
+                '<span data-sp-clear-confirm-text>Vider le cache web et graphique ?</span>' +
+                '<span class="sp-pl-confirm-btns"><button type="button" class="sp-mini-btn sp-mini-sm sp-mini-danger" data-sp-clear-ok>Vider</button><button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-sm" data-sp-clear-cancel>Annuler</button></span>' +
+              '</div>' +
+              '<div class="sp-hint" data-sp-maint-note>Vide le cache web et graphique sans toucher à tes réglages, ta session ni ta musique. « Ouvrir le dossier » ouvre le dossier Spotify Portable dans l\u2019Explorateur.</div>' +
             '</div>' +
             '<div class="sp-block">' +
               '<div class="sp-block-head"><div class="sp-label">Raccourcis</div></div>' +
@@ -1654,6 +2152,25 @@
             '<div class="sp-block">' +
               '<div class="sp-block-head"><div class="sp-label">Mémoire &amp; compte</div></div>' +
               '<div class="sp-hint" data-sp-memory-hint></div>' +
+            '</div>' +
+            '<div class="sp-block" data-sp-about>' +
+              '<div class="sp-block-head"><div class="sp-label">À propos</div><span class="sp-count">Spotify Portable Studio</span></div>' +
+              '<div class="sp-about-grid">' +
+                '<span>Lanceur</span><b data-sp-about-launcher>—</b>' +
+                '<span>Interface</span><b data-sp-about-ui>v' + VERSION + '</b>' +
+                '<span>Serveur local</span><b data-sp-about-server>—</b>' +
+                '<span>Spotify</span><b data-sp-about-spotify>—</b>' +
+              '</div>' +
+              '<div class="sp-field-row">' +
+                '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-grow" data-sp-about-news aria-expanded="false">Nouveautés</button>' +
+                '<button type="button" class="sp-mini-btn sp-mini-grow" data-sp-about-update>Vérifier les mises à jour</button>' +
+              '</div>' +
+              '<div class="sp-update-avail" data-sp-about-avail hidden>' +
+                '<span data-sp-about-avail-text></span>' +
+                '<button type="button" class="sp-mini-btn sp-mini-sm" data-sp-about-download hidden>Télécharger</button>' +
+              '</div>' +
+              '<div class="sp-news" data-sp-about-news-list hidden></div>' +
+              '<div class="sp-hint" data-sp-about-update-note>Vérifie la dernière version publiée sur GitHub (connexion requise).</div>' +
             '</div>' +
           '</section>' +
 
@@ -1691,6 +2208,16 @@
               '<input type="file" accept="application/json,.json" data-sp-backup-file hidden>' +
               '<div class="sp-hint" data-sp-backup-note>Un seul fichier JSON avec tes réglages, tes préréglages, tes playlists locales, le volume du lecteur et ton image de fond. À conserver pour changer de PC.</div>' +
             '</div>' +
+            '<div class="sp-block">' +
+              '<div class="sp-block-head"><div class="sp-label">Sauvegarde automatique</div><span class="sp-count" data-sp-autobak-state>—</span></div>' +
+              '<div class="sp-field-row">' +
+                '<select class="sp-select" data-sp-autobak-every aria-label="Fréquence de la sauvegarde automatique">' +
+                  '<option value="7">Chaque semaine</option><option value="1">Chaque jour</option><option value="30">Chaque mois</option><option value="off">Désactivée</option>' +
+                '</select>' +
+                '<button type="button" class="sp-mini-btn" data-sp-autobak-now>Sauvegarder maintenant</button>' +
+              '</div>' +
+              '<div class="sp-hint" data-sp-autobak-note>Copies JSON enregistrées dans Data\\Backups (12 sauvegardes auto conservées, les plus anciennes sont supprimées).</div>' +
+            '</div>' +
             '<div class="sp-card sp-card-quiet">' +
               '<div class="sp-card-title">Comment ça marche</div>' +
               '<div class="sp-hint">Enregistre un look complet (thème, fond, accent, opacité, effets, options) puis recharge-le en un clic. « Exporter / Importer » échange tes préréglages en JSON, d\u2019un PC à l\u2019autre si tu veux.</div>' +
@@ -1717,24 +2244,27 @@
                 '<label class="sp-mini-field"><span>Auteur (facultatif)</span><input class="sp-input" data-sp-media-artist maxlength="80" placeholder="Auto si vide" autocomplete="off" aria-label="Auteur personnalisé"></label>' +
               '</div>' +
               '<label class="sp-check"><input type="checkbox" data-sp-media-playlist><span class="sp-check-box">' + UI.check + '</span><span>Tout télécharger si le lien est une playlist</span></label>' +
-              '<div class="sp-job" data-sp-job hidden>' +
-                '<div class="sp-job-top"><span data-sp-job-stage>Préparation…</span><span class="sp-range-val" data-sp-job-pct>0 %</span></div>' +
-                '<div class="sp-job-bar"><i data-sp-job-fill></i></div>' +
-                '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-sm" data-sp-job-cancel>Annuler</button>' +
-              '</div>' +
-              '<div class="sp-hint" data-sp-media-hint>Colle un lien YouTube (ou d\u2019une playlist) ou tape un nom : le serveur local télécharge l\u2019audio (M4A) ou la vidéo (MP4) dans Data\\LocalMusic. La pochette et les infos viennent de la vidéo, puis se modifient sur chaque morceau.</div>' +
+              '<div class="sp-yt-res" data-sp-search hidden></div>' +
+              '<div class="sp-job" data-sp-job hidden></div>' +
+              '<div class="sp-ytdlp-row"><span class="sp-ytdlp-ver" data-sp-ytdlp-version>yt-dlp : vérification…</span><button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-sm" data-sp-ytdlp-update>Mettre à jour yt-dlp</button></div>' +
+              '<div class="sp-hint" data-sp-media-hint>Colle un lien YouTube (ou d\u2019une playlist) ou tape un nom : choisis parmi les résultats proposés, puis le serveur local télécharge l\u2019audio (M4A) ou la vidéo (MP4) dans Data\\LocalMusic. Les ajouts s\u2019enchaînent dans la file d\u2019attente ci-dessus. La pochette et les infos viennent de la vidéo, ou des tags du fichier importé.</div>' +
             '</div>' +
             '<div class="sp-card">' +
-              '<div class="sp-card-title"><span class="sp-card-ico">' + UI.plus + '</span>Importer des fichiers</div>' +
+              '<div class="sp-card-title"><span class="sp-card-ico">' + UI.plus + '</span>Importer des fichiers ou un dossier</div>' +
               '<div class="sp-field-row">' +
                 '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-grow" data-sp-media-files>Choisir des fichiers…</button>' +
+                '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-grow" data-sp-media-folder>Importer un dossier…</button>' +
+              '</div>' +
+              '<div class="sp-field-row">' +
                 '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-grow" data-sp-media-refresh>Actualiser</button>' +
               '</div>' +
               '<input type="file" multiple accept="audio/*,video/mp4,.mp3,.m4a,.mp4,.m4v,.webm,.ogg,.oga,.opus,.wav,.flac,.aac,.mov" data-sp-media-file-input hidden>' +
-              '<div class="sp-hint">MP3, M4A, MP4, WebM, OGG, WAV, FLAC… Tu peux aussi glisser-déposer tes fichiers directement dans cet onglet. Titre, auteur et pochette se modifient sur chaque morceau.</div>' +
+              '<input type="file" webkitdirectory multiple data-sp-media-folder-input hidden>' +
+              '<div class="sp-hint">MP3, M4A, MP4, WebM, OGG, WAV, FLAC… Titre, artiste et pochette sont lus automatiquement dans les tags (ID3, M4A, FLAC) ; le nom du fichier sert de titre à défaut. Tu peux aussi glisser-déposer fichiers ou dossiers dans cet onglet.</div>' +
             '</div>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Playlists</div><button type="button" class="sp-link-btn" data-sp-pl-new>+ Nouvelle playlist</button></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Playlists</div><span class="sp-pl-head-act"><button type="button" class="sp-link-btn" data-sp-pl-import>Importer M3U…</button><button type="button" class="sp-link-btn" data-sp-pl-new>+ Nouvelle playlist</button></span></div>' +
+              '<input type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl" data-sp-m3u-file hidden>' +
               '<div class="sp-field-row sp-pl-new" data-sp-pl-new-row hidden>' +
                 '<input class="sp-input" data-sp-pl-new-name maxlength="40" placeholder="Nom de la playlist" autocomplete="off" aria-label="Nom de la nouvelle playlist">' +
                 '<button type="button" class="sp-mini-btn" data-sp-pl-create>Créer</button>' +
@@ -1841,6 +2371,13 @@
     var rt = root.querySelector('[data-sp-rotate-toggle]');
     if (rt) rt.appendChild(makeToggleRow('Diaporama automatique', 'Change de photo de fond à intervalle régulier', 'data-sp-toggle="wallRotate"', ''));
 
+    var nl = root.querySelector('[data-sp-about-news-list]');
+    if (nl) {
+      var nh = '<div class="sp-news-title">Nouveautés v' + VERSION + '</div>';
+      for (var ni = 0; ni < NEWS.length; ni++) nh += '<div class="sp-news-row"><b>' + esc(NEWS[ni][0]) + '</b><span>' + esc(NEWS[ni][1]) + '</span></div>';
+      nl.innerHTML = nh;
+    }
+
     wirePanel(root);
     return root;
   }
@@ -1893,6 +2430,7 @@
       if (!t || !t.closest) return;
       if (t.closest('#sp-panel-backdrop') || t.closest('[data-sp-close]')) { closePanel(); return; }
       if (t.closest('[data-sp-head-zen]')) { toggleZen(); return; }
+      if (t.closest('[data-sp-repair-close]')) { repairDismissed = true; syncPanel(); return; }
 
       /* Onglets */
       var tab = t.closest('[data-sp-tab]');
@@ -1926,8 +2464,16 @@
         var action = act.getAttribute('data-sp-action');
         if (action === 'wrapped') { closePanel(); openWrapped(); }
         else if (action === 'topsongs') { closePanel(); openTopSongs(); }
+        else if (action === 'lyrics') { closePanel(); openLyrics(); }
         return;
       }
+      if (t.closest('[data-sp-clear-cache]')) { askClearCache(); return; }
+      if (t.closest('[data-sp-clear-ok]')) { confirmClearCache(); return; }
+      if (t.closest('[data-sp-clear-cancel]')) { toolUi.clearConfirm = false; setMaintNote(''); syncMaintUi(); return; }
+      if (t.closest('[data-sp-open-folder]')) { openFolder('root'); return; }
+      if (t.closest('[data-sp-about-news]')) { toolUi.newsOpen = !toolUi.newsOpen; syncAboutUi(); return; }
+      if (t.closest('[data-sp-about-update]')) { checkPortableUpdate(); return; }
+      if (t.closest('[data-sp-about-download]') || t.closest('[data-sp-update-go]')) { if (toolUi.release && toolUi.release.updateAvailable) openReleaseUrl(toolUi.release.url); return; }
 
       /* Préréglages */
       if (t.closest('[data-sp-preset-apply]')) { applySelectedPreset(); return; }
@@ -1938,14 +2484,29 @@
       if (t.closest('[data-sp-transfer-import]')) { importTransfer(); return; }
       if (t.closest('[data-sp-backup-download]')) { downloadBackup(); return; }
       if (t.closest('[data-sp-backup-pick]')) { if (els.backupFile) { try { els.backupFile.click(); } catch (eB) { } } return; }
+      if (t.closest('[data-sp-autobak-now]')) { manualBackupNow(); return; }
 
       /* Ma musique */
       if (t.closest('[data-sp-media-go]')) { addFromUrl(); return; }
-      if (t.closest('[data-sp-job-cancel]')) { cancelMediaJob(); return; }
+      var jc = t.closest('[data-sp-job-cancel]');
+      if (jc) {
+        var jr = jc.closest('[data-sp-job-item]');
+        cancelMediaJob(jr ? jr.getAttribute('data-sp-job-item') : '');
+        return;
+      }
+      var ytp = t.closest('[data-sp-yt-pick]');
+      if (ytp) { pickSearchResult(toInt(ytp.getAttribute('data-sp-yt-pick'), -1)); return; }
+      if (t.closest('[data-sp-yt-close]')) { mediaUi.search = null; renderSearch(); syncMediaStatus(); return; }
+      if (t.closest('[data-sp-ytdlp-update]')) { updateYtdlp(); return; }
       var mf = t.closest('[data-sp-media-files]');
       if (mf) { if (els.mediaFile) { try { els.mediaFile.click(); } catch (e1) { } } return; }
+      var mfd = t.closest('[data-sp-media-folder]');
+      if (mfd) { if (els.mediaFolder) { try { els.mediaFolder.click(); } catch (e1b) { } } return; }
       var mr = t.closest('[data-sp-media-refresh]');
       if (mr) { refreshMedia(true); return; }
+      if (t.closest('[data-sp-pl-import]')) { if (els.m3uFile) { try { els.m3uFile.click(); } catch (e1c) { } } return; }
+      var plExp = t.closest('[data-sp-pl-export]');
+      if (plExp) { exportPlaylistM3U(plExp.getAttribute('data-sp-pl-export')); return; }
       if (t.closest('[data-sp-lib-play]')) { playLibrary(false); return; }
       if (t.closest('[data-sp-lib-shuffle]')) { playLibrary(true); return; }
       if (t.closest('[data-sp-pl-new]')) { showNewPlaylistRow(true); return; }
@@ -2068,6 +2629,31 @@
         var list = t.files ? Array.prototype.slice.call(t.files) : [];
         try { t.value = ''; } catch (e3) { }
         importMediaFiles(list);
+      } else if (t.matches('[data-sp-media-folder-input]')) {
+        var dlist = t.files ? Array.prototype.slice.call(t.files) : [];
+        try { t.value = ''; } catch (e3b) { }
+        importMediaFiles(dlist);
+      } else if (t.matches('[data-sp-m3u-file]')) {
+        var mf3 = t.files && t.files[0];
+        try { t.value = ''; } catch (e3c) { }
+        importM3UFile(mf3);
+      } else if (t.matches('[data-sp-autobak-every]')) {
+        var abv = t.value;
+        if (abv === 'off') autoBak.enabled = false;
+        else {
+          autoBak.enabled = true;
+          var abd = toInt(abv, 7);
+          autoBak.everyDays = AUTO_BACKUP_DAYS.indexOf(abd) >= 0 ? abd : 7;
+        }
+        saveAutoBackup();
+        syncAutoBackupUi();
+        if (autoBackupDue(autoBak, Date.now())) checkAutoBackup();
+      } else if (t.matches('[data-sp-discord-keep]')) {
+        discordKeep.enabled = !!t.checked;
+        saveDiscordKeep();
+        syncDiscordKeepUi();
+      } else if (t.matches('[data-sp-lyrics-online]')) {
+        setLyricsOnline(!!t.checked);
       } else if (t.matches('[data-sp-tr-cover-input]')) {
         var cf = t.files && t.files[0];
         var target = mediaUi.coverTarget;
@@ -2502,6 +3088,271 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* v1.5 : sauvegarde automatique, entretien, À propos                  */
+  /* ------------------------------------------------------------------ */
+  var DEFAULT_MAINT_NOTE = 'Vide le cache web et graphique sans toucher à tes réglages, ta session ni ta musique. « Ouvrir le dossier » ouvre le dossier Spotify Portable dans l\u2019Explorateur.';
+
+  function fmtBackupStamp(ms) {
+    if (!(ms > 0)) return '';
+    var d = new Date(ms);
+    return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + ' à ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function syncAutoBackupUi() {
+    if (els.autobakEvery) {
+      var want = autoBak.enabled ? String(autoBak.everyDays) : 'off';
+      if (document.activeElement !== els.autobakEvery) els.autobakEvery.value = want;
+    }
+    if (els.autobakState) {
+      setText(els.autobakState, !autoBak.enabled ? 'Désactivée' : (autoBak.lastAt > 0 ? 'Dernière : ' + fmtBackupStamp(autoBak.lastAt) : 'Jamais encore'));
+    }
+    if (els.autobakNow) {
+      els.autobakNow.disabled = autoBakBusy || !mediaUi.online;
+      setText(els.autobakNow, autoBakBusy ? 'Sauvegarde…' : 'Sauvegarder maintenant');
+    }
+    if (els.autobakNote) setText(els.autobakNote, autoBakNote || AUTOBAK_DEFAULT_NOTE);
+  }
+
+  function postBackupToServer(kind) {
+    var text = JSON.stringify(buildBackup(), null, 2);
+    return mediaFetch('/backup?kind=' + encodeURIComponent(kind), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text }, 30000);
+  }
+
+  function checkAutoBackup() {
+    if (autoBakBusy || !mediaUi.online) return;
+    if (!autoBackupDue(autoBak, Date.now())) return;
+    autoBakBusy = true;
+    syncAutoBackupUi();
+    postBackupToServer('auto').then(function (j) {
+      autoBakBusy = false;
+      autoBak.lastAt = Date.now();
+      autoBak.lastName = (j && j.name) || '';
+      saveAutoBackup();
+      var del = (j && Array.isArray(j.deleted)) ? j.deleted.length : 0;
+      autoBakNote = 'Sauvegarde automatique enregistrée : ' + (autoBak.lastName || 'Data\\Backups') + (del ? ' · ' + del + ' ancienne' + (del > 1 ? 's' : '') + ' supprimée' + (del > 1 ? 's' : '') : '') + '.';
+      syncAutoBackupUi();
+      setBackupNote('Sauvegarde automatique enregistrée dans Data\\Backups.');
+    }).catch(function (e) {
+      autoBakBusy = false;
+      autoBakNote = 'Sauvegarde automatique impossible : ' + (e && e.message ? e.message : 'erreur');
+      syncAutoBackupUi();
+    });
+  }
+
+  function manualBackupNow() {
+    if (autoBakBusy) return;
+    if (!mediaUi.online) { autoBakNote = 'Serveur local hors ligne : impossible d\u2019enregistrer la sauvegarde.'; syncAutoBackupUi(); return; }
+    autoBakBusy = true;
+    autoBakNote = 'Sauvegarde en cours…';
+    syncAutoBackupUi();
+    postBackupToServer('manuel').then(function (j) {
+      autoBakBusy = false;
+      autoBakNote = 'Sauvegarde manuelle enregistrée : ' + ((j && j.name) || '') + ' (Data\\Backups).';
+      syncAutoBackupUi();
+      setBackupNote('Sauvegarde enregistrée dans Data\\Backups : ' + ((j && j.name) || '') + '.');
+    }).catch(function (e) {
+      autoBakBusy = false;
+      autoBakNote = 'Sauvegarde impossible : ' + (e && e.message ? e.message : 'erreur');
+      syncAutoBackupUi();
+    });
+  }
+
+  /* Entretien : cache, dossier, À propos, mises à jour */
+  function setMaintNote(text) {
+    if (els.maintNote) setText(els.maintNote, text || DEFAULT_MAINT_NOTE);
+  }
+
+  function syncMaintUi() {
+    if (els.cacheSize) setText(els.cacheSize, toolUi.cacheLoading ? 'Cache …' : (toolUi.cacheSize === null ? 'Cache —' : 'Cache ' + fmtSize(toolUi.cacheSize)));
+    if (els.clearConfirm) els.clearConfirm.hidden = !toolUi.clearConfirm;
+    if (els.clearConfirmText) {
+      setText(els.clearConfirmText, 'Vider le cache web et graphique' + (toolUi.cacheSize !== null ? ' (' + fmtSize(toolUi.cacheSize) + ')' : '') + ' ? Ta session, tes réglages et ta musique ne changent pas.');
+    }
+    if (els.clearCache) els.clearCache.disabled = toolUi.clearBusy || !mediaUi.online;
+    if (els.openFolder) els.openFolder.disabled = !mediaUi.online;
+    if (els.clearOk) { els.clearOk.disabled = toolUi.clearBusy; setText(els.clearOk, toolUi.clearBusy ? 'Vidage…' : 'Vider'); }
+  }
+
+  function refreshCacheSize() {
+    if (toolUi.cacheLoading) return;
+    if (!mediaUi.online || !launcherCfg.mediaPort) { syncMaintUi(); return; }
+    toolUi.cacheLoading = true;
+    syncMaintUi();
+    mediaFetch('/cache-size', {}, 20000).then(function (j) {
+      toolUi.cacheLoading = false;
+      toolUi.cacheSize = Math.max(0, Number(j && j.size) || 0);
+      syncMaintUi();
+    }).catch(function () {
+      toolUi.cacheLoading = false;
+      syncMaintUi();
+    });
+  }
+
+  function askClearCache() {
+    if (!mediaUi.online) { setMaintNote('Serveur local hors ligne : relance Spotify depuis « Spotify Portable.exe ».'); return; }
+    if (toolUi.clearBusy) return;
+    toolUi.clearConfirm = true;
+    setMaintNote('');
+    refreshCacheSize();
+    syncMaintUi();
+  }
+
+  function confirmClearCache() {
+    if (toolUi.clearBusy) return;
+    if (!mediaUi.online) { setMaintNote('Serveur local hors ligne : impossible de vider le cache.'); return; }
+    toolUi.clearBusy = true;
+    setMaintNote('Vidage du cache en cours…');
+    syncMaintUi();
+    mediaFetch('/clear-cache', { method: 'POST' }, 30000).then(function (j) {
+      toolUi.clearBusy = false;
+      toolUi.clearConfirm = false;
+      toolUi.cacheSize = Math.max(0, Number(j && j.after) || 0);
+      syncMaintUi();
+      setMaintNote('Cache vidé : ' + fmtSize((j && j.freed) || 0) + ' libérés. Ta session, tes réglages et ta musique sont intacts.');
+    }).catch(function (e) {
+      toolUi.clearBusy = false;
+      syncMaintUi();
+      setMaintNote('Vidage du cache impossible : ' + (e && e.message ? e.message : 'erreur'));
+    });
+  }
+
+  function openFolder(which) {
+    if (!mediaUi.online) { setMaintNote('Serveur local hors ligne : impossible d\u2019ouvrir le dossier.'); return; }
+    var w = String(which || '');
+    if (w === 'root') w = '';
+    mediaFetch('/open-folder' + (w ? '?which=' + encodeURIComponent(w) : ''), { method: 'POST' }, 10000).then(function (j) {
+      setMaintNote('Dossier ouvert dans l\u2019Explorateur' + (j && j.path ? ' : ' + j.path : '') + '.');
+    }).catch(function (e) {
+      setMaintNote('Impossible d\u2019ouvrir le dossier : ' + (e && e.message ? e.message : 'erreur'));
+    });
+  }
+
+  function openReleaseUrl(url) {
+    var u = String(url || (toolUi.release && toolUi.release.url) || 'https://github.com/Code80123/spotify-portable/releases');
+    if (!mediaUi.online) { toolUi.updateNote = 'Serveur local hors ligne : ouvre ' + u + ' dans ton navigateur.'; syncAboutUi(); return; }
+    mediaFetch('/open-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: u }) }, 10000).then(function () {
+      toolUi.updateNote = 'Page des versions ouverte dans le navigateur : ' + u;
+      syncAboutUi();
+    }).catch(function (e) {
+      toolUi.updateNote = 'Ouverture impossible (' + (e && e.message ? e.message : 'erreur') + '). Adresse : ' + u;
+      syncAboutUi();
+    });
+  }
+
+  function currentPortableVersion() {
+    return launcherCfg.launcherVersion || VERSION;
+  }
+
+  function applyPortableRelease(j, silent) {
+    var rel = normalizeRelease(j);
+    if (!rel) {
+      if (!silent) { toolUi.release = null; toolUi.updateNote = 'Réponse de GitHub illisible.'; syncAboutUi(); }
+      return false;
+    }
+    rel.updateAvailable = compareVersions(rel.latest, currentPortableVersion()) > 0;
+    toolUi.release = rel;
+    toolUi.lastCheckAt = Date.now();
+    toolUi.updateNote = rel.updateAvailable
+      ? ('Nouvelle version disponible : ' + rel.tag + (rel.publishedAt ? ' · publiée le ' + String(rel.publishedAt).slice(0, 10) : '') + '. Clique sur « Mettre à jour » pour ouvrir la page GitHub.')
+      : ('Tu as déjà la dernière version (v' + String(currentPortableVersion()).replace(/^v/i, '') + ').');
+    syncAboutUi();
+    return true;
+  }
+
+  function checkPortableUpdate(silent) {
+    if (toolUi.updateBusy) return;
+    if (!mediaUi.online) {
+      if (!silent) { toolUi.updateNote = 'Serveur local hors ligne : relance Spotify depuis « Spotify Portable.exe » pour vérifier les mises à jour.'; syncAboutUi(); }
+      return;
+    }
+    toolUi.updateBusy = true;
+    if (!silent) { toolUi.updateNote = 'Vérification de la dernière version publiée sur GitHub…'; syncAboutUi(); }
+    mediaFetch('/latest-release', {}, 25000).then(function (j) {
+      toolUi.updateBusy = false;
+      applyPortableRelease(j, silent);
+    }).catch(function (e) {
+      toolUi.updateBusy = false;
+      if (!silent) toolUi.updateNote = 'Vérification impossible : ' + (e && e.message ? e.message : 'GitHub injoignable');
+      syncAboutUi();
+    });
+  }
+
+  /* Vérification silencieuse au démarrage puis toutes les 6 h : affiche la bannière « Mettre à jour » dès qu'une version GitHub est plus récente. */
+  function maybeAutoUpdateCheck() {
+    if (!mediaUi.online || toolUi.updateBusy) return;
+    var now = Date.now();
+    if (toolUi.lastCheckAt && now - toolUi.lastCheckAt < 6 * 3600 * 1000) return;
+    checkPortableUpdate(true);
+  }
+
+  function syncAboutUi() {
+    var lv = launcherCfg.launcherVersion;
+    setText(els.aboutLauncher, lv ? 'v' + String(lv).replace(/^v/i, '') : '—');
+    setText(els.aboutUi, 'v' + VERSION);
+    var sv = mediaUi.serverVersion || launcherCfg.serverVersion;
+    setText(els.aboutServer, sv ? 'v' + String(sv).replace(/^v/i, '') : '—');
+    var sp = spotifyVersionLabel(launcherCfg.spotifyVersion, (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '');
+    setText(els.aboutSpotify, sp ? 'v' + String(sp).replace(/^v/i, '') : '—');
+    if (els.aboutNewsList) els.aboutNewsList.hidden = !toolUi.newsOpen;
+    if (els.aboutNews) {
+      els.aboutNews.setAttribute('aria-expanded', toolUi.newsOpen ? 'true' : 'false');
+      setText(els.aboutNews, toolUi.newsOpen ? 'Masquer les nouveautés' : 'Nouveautés');
+    }
+    var rel = toolUi.release;
+    if (els.aboutAvail) els.aboutAvail.hidden = !(rel && rel.updateAvailable);
+    if (rel && rel.updateAvailable && els.aboutAvailText) {
+      setText(els.aboutAvailText, 'Mise à jour disponible : ' + rel.tag + ' (actuel v' + String(currentPortableVersion()).replace(/^v/i, '') + ')' + (rel.name ? ' — ' + rel.name : ''));
+    }
+    if (els.aboutDownload) els.aboutDownload.hidden = !(rel && rel.updateAvailable);
+    if (els.aboutUpdate) {
+      els.aboutUpdate.disabled = toolUi.updateBusy;
+      setText(els.aboutUpdate, toolUi.updateBusy ? 'Vérification…' : 'Vérifier les mises à jour');
+    }
+    if (els.aboutUpdateNote) setText(els.aboutUpdateNote, toolUi.updateNote || 'Vérifie la dernière version publiée sur GitHub (connexion requise).');
+    if (els.updateBanner) els.updateBanner.hidden = !(rel && rel.updateAvailable);
+    if (rel && rel.updateAvailable) {
+      setText(els.updateBannerTitle, 'Nouvelle version disponible : ' + rel.tag);
+      setText(els.updateBannerSub, 'Version actuelle v' + String(currentPortableVersion()).replace(/^v/i, '') + (rel.name ? ' · ' + rel.name : '') + ' — la page GitHub s\u2019ouvre pour télécharger.');
+    }
+  }
+
+  function syncYtdlpUi() {
+    if (els.ytdlpVersion) {
+      var txt;
+      if (!mediaUi.online) txt = 'yt-dlp : serveur hors ligne';
+      else if (!mediaUi.ytdlp) txt = 'yt-dlp : introuvable';
+      else txt = 'yt-dlp : ' + (mediaUi.ytdlpVersion || 'version inconnue');
+      setText(els.ytdlpVersion, txt);
+    }
+    if (els.ytdlpUpdate) {
+      els.ytdlpUpdate.disabled = !mediaUi.online || mediaUi.ytdlpBusy;
+      setText(els.ytdlpUpdate, mediaUi.ytdlpBusy ? 'Mise à jour…' : (mediaUi.ytdlp ? 'Mettre à jour yt-dlp' : 'Installer yt-dlp'));
+    }
+  }
+
+  function updateYtdlp() {
+    if (mediaUi.ytdlpBusy) return;
+    if (!mediaUi.online) { setMediaNote('Serveur local hors ligne : mise à jour impossible.'); return; }
+    mediaUi.ytdlpBusy = true;
+    syncYtdlpUi();
+    syncMediaStatus();
+    setMediaNote('Mise à jour de yt-dlp en cours (téléchargement depuis GitHub)…');
+    mediaFetch('/update-ytdlp', { method: 'POST' }, 180000).then(function (j) {
+      mediaUi.ytdlpBusy = false;
+      mediaUi.ytdlp = true;
+      if (j && j.version) mediaUi.ytdlpVersion = j.version;
+      syncYtdlpUi();
+      syncMediaStatus();
+      setMediaNote('yt-dlp mis à jour : ' + (mediaUi.ytdlpVersion || 'nouvelle version') + '.');
+    }).catch(function (e) {
+      mediaUi.ytdlpBusy = false;
+      syncYtdlpUi();
+      syncMediaStatus();
+      setMediaNote('Mise à jour de yt-dlp impossible : ' + (e && e.message ? e.message : 'erreur'));
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Synchronisation du panneau                                          */
   /* ------------------------------------------------------------------ */
   function wallpaperDisplayLabel() {
@@ -2545,6 +3396,7 @@
     if (!els.panelRoot) return;
     if (els.panelAvatar) setText(els.panelAvatar, initialOf());
     if (els.pseudoInput && document.activeElement !== els.pseudoInput) els.pseudoInput.value = state.pseudo || '';
+    syncDiscordKeepUi();
 
     var eff = effectiveThemeId();
     var th = els.panelRoot.querySelectorAll('[data-sp-theme-btn]');
@@ -2618,6 +3470,10 @@
     syncSleepUi();
     syncWallRotation();
     syncAdGuardUi();
+    if (els.repairBanner) els.repairBanner.hidden = !(launcherCfg.spaRepaired && !repairDismissed);
+    syncAutoBackupUi();
+    syncMaintUi();
+    syncAboutUi();
     if (typeof syncMediaUi === 'function') syncMediaUi();
   }
 
@@ -2652,6 +3508,7 @@
       for (var i = 0; i < others.length; i++) if (others[i] !== active) others[i].setAttribute('tabindex', '-1');
     }
     if (activeTab === 'music') refreshMedia(false);
+    if (activeTab === 'tools') { refreshCacheSize(); syncMaintUi(); syncAboutUi(); }
     try { if (els.panel) els.panel.focus({ preventScroll: true }); else els.panelRoot.focus(); } catch (e) { }
     // L'indicateur d'onglet a besoin d'être mesuré une fois le panneau visible.
     try { requestAnimationFrame(function () { positionTabInk(false); }); } catch (e2) { setTimeout(function () { positionTabInk(false); }, 30); }
@@ -2792,14 +3649,36 @@
   /* Ma musique : bibliothèque locale, playlists, lecteur intégré        */
   /* ------------------------------------------------------------------ */
   var mediaUi = {
-    online: false, checking: false, status: 'Connexion au serveur local…', ytdlp: false, ffmpeg: false,
+    online: false, checking: false, status: 'Connexion au serveur local…', ytdlp: false, ytdlpVersion: '', ffmpeg: false,
     tracks: [], playlists: { version: 1, playlists: [] }, selected: null, filter: '', sort: 'recent',
     editing: null, confirmDel: null, confirmPl: null, renaming: null, coverTarget: null,
-    job: null, importing: false, modesSig: '', targetsSig: ''
+    job: null, queue: [], importing: false, modesSig: '', targetsSig: '',
+    search: null, ytdlpBusy: false, serverVersion: ''
   };
   var mediaAudio = null;
   var mp = { id: null, queue: [], index: -1, shuffle: false, repeat: 'off', volume: 0.8, time: 0, duration: 0 };
-  var jobTimer = null;
+  var queueTimer = null;
+  var queueBusy = false;
+  var cancelledTmpJobs = {};
+  var libraryReloadTimer = null;
+  var pendingLibraryNotes = [];
+  var repairDismissed = false;
+  var autoBak = loadAutoBackup();
+  var autoBakBusy = false;
+  var autoBakNote = '';
+  var AUTOBAK_DEFAULT_NOTE = 'Copies JSON enregistrées dans Data\\Backups (12 sauvegardes auto conservées, les plus anciennes sont supprimées).';
+  var toolUi = { cacheSize: null, cacheLoading: false, clearConfirm: false, clearBusy: false, note: '', release: null, updateBusy: false, newsOpen: false, updateNote: '', lastCheckAt: 0 };
+
+  function loadAutoBackup() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(AUTO_BACKUP_KEY) || 'null');
+      return normalizeAutoBackup(raw || {});
+    } catch (e) { return normalizeAutoBackup({}); }
+  }
+
+  function saveAutoBackup() {
+    try { window.localStorage.setItem(AUTO_BACKUP_KEY, JSON.stringify(autoBak)); } catch (e) { }
+  }
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -2900,7 +3779,7 @@
     setText(els.mediaStatus, mediaUi.status);
     if (els.mediaDot) {
       els.mediaDot.classList.toggle('sp-on', !!mediaUi.online);
-      els.mediaDot.classList.toggle('sp-busy', !!mediaUi.job || mediaUi.importing || mediaUi.checking);
+      els.mediaDot.classList.toggle('sp-busy', mediaUi.queue.length > 0 || mediaUi.importing || mediaUi.checking || !!(mediaUi.search && mediaUi.search.loading) || mediaUi.ytdlpBusy);
     }
     if (els.mediaStatusbar) els.mediaStatusbar.classList.toggle('sp-off', !mediaUi.online);
   }
@@ -2920,9 +3799,17 @@
       mediaUi.checking = false;
       mediaUi.online = true;
       mediaUi.ytdlp = !!j.ytdlp;
+      mediaUi.ytdlpVersion = typeof j.ytdlpVersion === 'string' ? j.ytdlpVersion : '';
       mediaUi.ffmpeg = !!j.ffmpeg;
-      mediaUi.status = 'Serveur local prêt · ' + (j.ytdlp ? 'téléchargement YouTube actif' : 'yt-dlp introuvable (import de fichiers uniquement)') + ' · ' + (mediaUi.ffmpeg ? 'ffmpeg détecté (MP3, MP4 1080p)' : 'sans ffmpeg (M4A uniquement pour YouTube)');
-      return loadLibrary();
+      mediaUi.serverVersion = typeof j.version === 'string' ? j.version : '';
+      mediaUi.status = 'Serveur local v' + (mediaUi.serverVersion || VERSION) + ' prêt · ' + (j.ytdlp ? 'téléchargement YouTube actif' : 'yt-dlp introuvable (import de fichiers uniquement)') + ' · ' + (mediaUi.ffmpeg ? 'ffmpeg détecté (MP3, MP4 1080p)' : 'sans ffmpeg (M4A uniquement pour YouTube)');
+      if (force) syncYtdlpUi();
+      return loadLibrary().then(function () {
+        syncYtdlpUi();
+        pollQueue();
+        checkAutoBackup();
+        maybeAutoUpdateCheck();
+      });
     }).catch(function (e) {
       mediaUi.checking = false;
       mediaUi.online = false;
@@ -2959,6 +3846,8 @@
 
   function syncMediaUi() {
     syncMediaStatus();
+    syncYtdlpUi();
+    syncAboutUi();
     renderMusicTab();
   }
 
@@ -3007,16 +3896,150 @@
     }
   }
 
+  function syncLegacyJob() { mediaUi.job = mediaUi.queue.length ? mediaUi.queue[0] : null; }
+
+  function findQueued(id) {
+    for (var i = 0; i < mediaUi.queue.length; i++) if (mediaUi.queue[i].id === id) return i;
+    return -1;
+  }
+
+  function normalizeJob(j) {
+    j = j || {};
+    return {
+      id: String(j.id || ''), state: String(j.state || 'queued'), progress: Number(j.progress) || 0,
+      stage: String(j.stage || ''), title: String(j.title || ''), error: String(j.error || ''),
+      target: String(j.target || ''), mode: String(j.mode || ''), source: String(j.source || ''),
+      label: cleanTrackText(j.label || j.title || '', 160), tracks: Array.isArray(j.tracks) ? j.tracks.slice() : [],
+      createdAt: Number(j.createdAt) || 0, seq: Number(j.seq) || 0, cancelledLocally: !!j.cancelledLocally
+    };
+  }
+
+  function sortQueue() {
+    mediaUi.queue.sort(function (a, b) { return (a.seq || 0) - (b.seq || 0); });
+  }
+
+  function startQueueTimer() {
+    if (!queueTimer) queueTimer = setInterval(pollQueue, 650);
+  }
+
+  function stopQueueTimer() {
+    if (queueTimer) { clearInterval(queueTimer); queueTimer = null; }
+  }
+
+  /* File d'attente visible : une ligne par téléchargement (en cours ou en attente), annulation individuelle. */
   function renderJob() {
     if (!els.job) return;
-    var j = mediaUi.job;
-    if (!j) { els.job.hidden = true; return; }
+    var q = mediaUi.queue;
+    if (!q.length) {
+      els.job.hidden = true;
+      if (els.job.__sig !== '') { els.job.innerHTML = ''; els.job.__sig = ''; }
+      return;
+    }
     els.job.hidden = false;
-    setText(els.jobStage, j.stage || 'Téléchargement…');
-    var pct = Math.max(0, Math.min(100, Math.round(Number(j.progress) || 0)));
-    setText(els.jobPct, pct + ' %');
-    if (els.jobFill) els.jobFill.style.width = pct + '%';
-    if (els.jobCancel) els.jobCancel.hidden = (j.state === 'done' || j.state === 'error' || j.state === 'cancelled');
+    var sig = '';
+    for (var s = 0; s < q.length; s++) sig += q[s].id + ':' + q[s].label + ':' + q[s].mode + ':' + q[s].state + ':' + (q[s].target || '') + '|';
+    if (els.job.__sig !== sig) {
+      els.job.__sig = sig;
+      var html = '';
+      for (var i = 0; i < q.length; i++) {
+        var j = q[i];
+        var mode = j.mode ? mediaModeById(j.mode) : null;
+        var waiting = j.state !== 'running';
+        var queuedTxt = waiting ? ' · en attente' : '';
+        var stage = j.stage || (waiting ? 'Dans la file d\u2019attente…' : 'Téléchargement…');
+        html += '<div class="sp-job-item' + (waiting ? '' : ' sp-running') + '" data-sp-job-item="' + esc(j.id) + '">' +
+          '<div class="sp-job-top"><span data-sp-job-stage>' + esc(stage) + '</span><span class="sp-range-val" data-sp-job-pct>0 %</span></div>' +
+          '<div class="sp-job-bar"><i data-sp-job-fill></i></div>' +
+          '<div class="sp-job-foot"><span class="sp-job-label" title="' + esc(j.label || '') + '">' + (q.length > 1 ? (i + 1) + '/' + q.length + ' · ' : '') + esc(j.label || 'Téléchargement') + (mode ? ' · ' + esc(mode.label) : '') + queuedTxt + '</span>' +
+          '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-sm" data-sp-job-cancel>' + (waiting ? 'Retirer' : 'Annuler') + '</button></div>' +
+        '</div>';
+      }
+      els.job.innerHTML = html;
+    }
+    for (var k = 0; k < q.length; k++) {
+      var job = q[k];
+      var row = els.job.querySelector('[data-sp-job-item="' + job.id + '"]');
+      if (!row) continue;
+      var pct = Math.max(0, Math.min(100, Math.round(Number(job.progress) || 0)));
+      var stEl = row.querySelector('[data-sp-job-stage]');
+      if (stEl) setText(stEl, job.stage || (job.state === 'running' ? 'Téléchargement…' : 'Dans la file d\u2019attente…'));
+      var pcEl = row.querySelector('[data-sp-job-pct]');
+      if (pcEl) setText(pcEl, pct + ' %');
+      var flEl = row.querySelector('[data-sp-job-fill]');
+      if (flEl) flEl.style.width = pct + '%';
+    }
+  }
+
+  function scheduleLibraryReload(note) {
+    if (note) pendingLibraryNotes.push(note);
+    if (libraryReloadTimer) return;
+    libraryReloadTimer = setTimeout(function () {
+      libraryReloadTimer = null;
+      var notes = pendingLibraryNotes.slice();
+      pendingLibraryNotes = [];
+      loadLibrary().then(function () {
+        renderMusicTab();
+        if (notes.length) setMediaNote(notes[notes.length - 1]);
+      });
+    }, 80);
+  }
+
+  /* Une tâche suivie n'apparaît plus dans /jobs : elle est terminée, on récupère son état final. */
+  function finishJob(localJob) {
+    if (!localJob || !localJob.id || localJob.cancelledLocally) return;
+    mediaFetch('/job/' + encodeURIComponent(localJob.id), {}, 8000).then(function (j) {
+      if (!j) return;
+      if (j.state === 'done') {
+        var target = playlistById(j.target || '');
+        var addedIds = Array.isArray(j.tracks) ? j.tracks : [];
+        if (target && addedIds.length) {
+          for (var i = 0; i < addedIds.length; i++) if (target.trackIds.indexOf(addedIds[i]) < 0 && target.trackIds.length < 500) target.trackIds.push(addedIds[i]);
+          mediaUi.targetsSig = '';
+          savePlaylists();
+        }
+        var n = addedIds.length;
+        var msg = (n > 1 ? n + ' titres ajoutés' : '« ' + (j.title || 'Titre') + ' » ajouté') + ' à ta musique' + (target && n ? ' et à la playlist « ' + target.name + ' »' : '') + '.';
+        scheduleLibraryReload(msg);
+      } else if (j.state === 'error') {
+        setMediaNote('Échec du téléchargement' + (j.title ? ' de « ' + j.title + ' »' : '') + ' : ' + (j.error || 'erreur inconnue'));
+      } else if (j.state === 'cancelled') {
+        setMediaNote('Téléchargement annulé.');
+      }
+    }).catch(function () { /* tâche expirée côté serveur : rien à signaler */ });
+  }
+
+  function pollQueue() {
+    if (queueBusy) return;
+    if (!mediaUi.online) { stopQueueTimer(); return; }
+    queueBusy = true;
+    mediaFetch('/jobs', {}, 6000).then(function (j) {
+      queueBusy = false;
+      var active = (j && Array.isArray(j.jobs)) ? j.jobs : [];
+      var activeIds = {};
+      for (var i = 0; i < active.length; i++) {
+        var nj = normalizeJob(active[i]);
+        activeIds[nj.id] = true;
+        var idx = findQueued(nj.id);
+        if (idx < 0) mediaUi.queue.push(nj);
+        else {
+          var prev = mediaUi.queue[idx];
+          // Garde le joli libellé local (titre choisi dans les résultats) quand le serveur renvoie l'URL.
+          if (prev && prev.label && !/^https?:\/\//i.test(prev.label) && /^https?:\/\//i.test(nj.label)) nj.label = prev.label;
+          mediaUi.queue[idx] = nj;
+        }
+      }
+      var gone = [];
+      for (var k = mediaUi.queue.length - 1; k >= 0; k--) {
+        var q = mediaUi.queue[k];
+        if (!activeIds[q.id]) { gone.push(q); mediaUi.queue.splice(k, 1); }
+      }
+      sortQueue();
+      syncLegacyJob();
+      if (mediaUi.queue.length) startQueueTimer(); else stopQueueTimer();
+      renderJob();
+      syncMediaStatus();
+      for (var g = 0; g < gone.length; g++) finishJob(gone[g]);
+    }).catch(function () { queueBusy = false; });
   }
 
   function renderPlaylists() {
@@ -3041,6 +4064,7 @@
               '<button type="button" data-sp-pl-play="' + esc(p.id) + '" title="Lire la playlist" aria-label="Lire ' + esc(p.name) + '">' + UI.play + '</button>' +
               '<button type="button" data-sp-pl-shuffle="' + esc(p.id) + '" title="Lecture aléatoire" aria-label="Aléatoire ' + esc(p.name) + '">' + UI.shuffle + '</button>' +
               '<button type="button" data-sp-pl-rename="' + esc(p.id) + '" title="Renommer" aria-label="Renommer ' + esc(p.name) + '">' + UI.edit + '</button>' +
+              '<button type="button" data-sp-pl-export="' + esc(p.id) + '" title="Exporter en M3U" aria-label="Exporter ' + esc(p.name) + ' en M3U">' + UI.down + '</button>' +
               '<button type="button" data-sp-pl-del="' + esc(p.id) + '" title="Supprimer" aria-label="Supprimer ' + esc(p.name) + '">' + UI.trash + '</button>' +
             '</span>';
         }
@@ -3058,7 +4082,7 @@
     if (!sel) { els.plDetail.hidden = true; els.plDetail.innerHTML = ''; return; }
     els.plDetail.hidden = false;
     var d = '<div class="sp-pl-det-head"><div class="sp-pl-det-copy"><div class="sp-pl-det-name">' + esc(sel.name) + '</div><div class="sp-pl-det-sub">' + sel.trackIds.length + ' titre' + (sel.trackIds.length > 1 ? 's' : '') + ' · les boutons ＋ de la bibliothèque ajoutent ici</div></div>' +
-      '<div class="sp-pl-det-act"><button type="button" class="sp-mini-btn sp-mini-sm" data-sp-pl-play="' + esc(sel.id) + '">' + UI.play + ' Lire</button><button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-sm" data-sp-pl-shuffle="' + esc(sel.id) + '" title="Aléatoire">' + UI.shuffle + '</button></div></div>';
+      '<div class="sp-pl-det-act"><button type="button" class="sp-mini-btn sp-mini-sm" data-sp-pl-play="' + esc(sel.id) + '">' + UI.play + ' Lire</button><button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-sm" data-sp-pl-shuffle="' + esc(sel.id) + '" title="Aléatoire" aria-label="Lecture aléatoire">' + UI.shuffle + '</button><button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-sm" data-sp-pl-export="' + esc(sel.id) + '" title="Exporter en M3U">' + UI.down + ' M3U</button></div></div>';
     if (!sel.trackIds.length) {
       d += '<div class="sp-empty-sm">Playlist vide : ajoute des titres avec le bouton ＋ sur les morceaux de la bibliothèque, ou choisis cette playlist dans « Playlist cible » lors d\u2019un téléchargement.</div>';
     } else {
@@ -3148,11 +4172,16 @@
     if (!els.panelRoot) return;
     syncMediaControls();
     syncMediaStatus();
+    renderSearch();
     renderJob();
     renderPlaylists();
     renderLibrary(true);
     if (els.libSort && document.activeElement !== els.libSort) els.libSort.value = mediaUi.sort;
     if (els.mediaFileBtn) els.mediaFileBtn.disabled = !mediaUi.online;
+    if (els.mediaFolderBtn) els.mediaFolderBtn.disabled = !mediaUi.online;
+    if (els.mediaRefresh) els.mediaRefresh.disabled = !mediaUi.online && !mediaUi.checking;
+    if (els.plImportBtn) els.plImportBtn.disabled = !mediaUi.online;
+    syncYtdlpUi();
   }
 
   /* ----------------------------- Actions musique ----------------------------- */
@@ -3249,6 +4278,56 @@
     renderMusicTab();
   }
 
+  function exportPlaylistM3U(id) {
+    var pl = playlistById(id);
+    if (!pl) return;
+    if (!pl.trackIds.length) { setMediaNote('Cette playlist est vide : rien à exporter.'); return; }
+    var text = buildM3U(pl, mediaUi.tracks);
+    var fname = (cleanPlaylistName(pl.name) || 'playlist').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 50) || 'playlist';
+    try {
+      var blob = new Blob([text], { type: 'audio/x-mpegurl' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = fname + '.m3u';
+      a.style.display = 'none';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { } }, 2000);
+      setMediaNote('Playlist « ' + pl.name + ' » exportée en M3U (' + pl.trackIds.length + ' titre' + (pl.trackIds.length > 1 ? 's' : '') + ').');
+    } catch (e) {
+      setMediaNote('Export M3U impossible : ' + (e && e.message ? e.message : 'erreur'));
+    }
+  }
+
+  function importM3UFile(file) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { setMediaNote('Fichier M3U trop lourd (2 Mo maximum).'); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed = parseM3U(String(reader.result || ''));
+      if (!parsed.entries.length) { setMediaNote('Aucune entrée trouvée dans ce fichier M3U.'); return; }
+      var m = matchM3U(parsed, mediaUi.tracks);
+      if (!m.trackIds.length) {
+        setMediaNote('Aucun titre de ce M3U n\u2019a été trouvé dans ta bibliothèque (' + m.missing + ' manquant' + (m.missing > 1 ? 's' : '') + '). Importe d\u2019abord les fichiers audio correspondants.');
+        return;
+      }
+      var list = mediaUi.playlists.playlists;
+      if (list.length >= 60) { setMediaNote('Limite de 60 playlists atteinte.'); return; }
+      var base = cleanPlaylistName(parsed.name || String(file.name || '').replace(/\.[^.]+$/, '')) || 'Playlist importée';
+      var existing = {};
+      for (var i = 0; i < list.length; i++) existing[list[i].name.toLowerCase()] = true;
+      var name = base, n = 2;
+      while (existing[name.toLowerCase()]) { name = cleanPlaylistName(base + ' (' + n + ')'); n++; }
+      list.push({ id: newPlaylistId(), name: name, trackIds: m.trackIds.slice(0, 500) });
+      mediaUi.playlists = sanitizePlaylists(mediaUi.playlists);
+      mediaUi.targetsSig = '';
+      savePlaylists();
+      renderMusicTab();
+      setMediaNote('Playlist « ' + name + ' » importée depuis le M3U : ' + Math.min(500, m.trackIds.length) + ' titre' + (m.trackIds.length > 1 ? 's' : '') + (m.missing ? ' · ' + m.missing + ' introuvable' + (m.missing > 1 ? 's' : '') + ' ignoré' + (m.missing > 1 ? 's' : '') : '') + '.');
+    };
+    reader.onerror = function () { setMediaNote('Lecture du fichier M3U impossible.'); };
+    reader.readAsText(file);
+  }
+
   function saveTrackEdit(id) {
     var row = els.panelRoot.querySelector('[data-sp-track="' + id + '"]');
     if (!row) return;
@@ -3304,18 +4383,84 @@
     });
   }
 
+  /* Dépôt de fichiers ou de dossiers : parcourt les entrées webkit (dossiers inclus). */
+  function collectDropEntries(dataTransfer) {
+    return new Promise(function (resolve) {
+      var items = (dataTransfer && dataTransfer.items) ? Array.prototype.slice.call(dataTransfer.items) : [];
+      var entries = [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i] && items[i].kind === 'file' && typeof items[i].webkitGetAsEntry === 'function') {
+          var en = null;
+          try { en = items[i].webkitGetAsEntry(); } catch (e0) { en = null; }
+          if (en) entries.push(en);
+        }
+      }
+      if (!entries.length) {
+        resolve((dataTransfer && dataTransfer.files) ? Array.prototype.slice.call(dataTransfer.files) : []);
+        return;
+      }
+      var out = [];
+      function readAll(reader, cb) {
+        var acc = [];
+        function step() {
+          try {
+            reader.readEntries(function (batch) {
+              if (!batch || !batch.length) { cb(acc); return; }
+              for (var k = 0; k < batch.length; k++) acc.push(batch[k]);
+              step();
+            }, function () { cb(acc); });
+          } catch (e1) { cb(acc); }
+        }
+        step();
+      }
+      function walk(entry, done) {
+        if (!entry) { done(); return; }
+        if (entry.isFile) {
+          try {
+            entry.file(function (f) { if (out.length < 2000) out.push(f); done(); }, function () { done(); });
+          } catch (e2) { done(); }
+        } else if (entry.isDirectory) {
+          var reader = null;
+          try { reader = entry.createReader(); } catch (e3) { reader = null; }
+          if (!reader) { done(); return; }
+          readAll(reader, function (list) {
+            var j = 0;
+            function nextOne() {
+              if (j >= list.length) { done(); return; }
+              walk(list[j++], nextOne);
+            }
+            nextOne();
+          });
+        } else done();
+      }
+      function nextTop() {
+        if (idx >= entries.length) {
+          if (out.length) resolve(out); else resolve((dataTransfer && dataTransfer.files) ? Array.prototype.slice.call(dataTransfer.files) : []);
+          return;
+        }
+        walk(entries[idx++], nextTop);
+      }
+      var idx = 0;
+      nextTop();
+    });
+  }
+
   function importMediaFiles(files) {
     if (!files || !files.length) return;
     if (mediaUi.importing) { setMediaNote('Import déjà en cours…'); return; }
     if (!mediaUi.online) { setMediaNote('Serveur local hors ligne : impossible d\u2019importer.'); return; }
     var accepted = [], rejected = [];
     for (var i = 0; i < files.length; i++) {
+      if (accepted.length >= 2000) { rejected.push('limite de 2000 fichiers atteinte'); break; }
       var f = files[i], ext = (String(f.name || '').split('.').pop() || '').toLowerCase();
       if (MEDIA_EXTS.indexOf(ext) < 0) { rejected.push(f.name); continue; }
       if (f.size > 500 * 1024 * 1024) { rejected.push(f.name + ' (trop lourd)'); continue; }
       accepted.push(f);
     }
-    if (!accepted.length) { setMediaNote('Aucun fichier audio/vidéo reconnu' + (rejected.length ? ' (' + rejected.join(', ') + ')' : '') + '.'); return; }
+    if (!accepted.length) {
+      setMediaNote('Aucun fichier audio/vidéo reconnu' + (rejected.length ? ' (' + rejected.slice(0, 6).join(', ') + (rejected.length > 6 ? '…' : '') + ')' : '') + '.');
+      return;
+    }
     mediaUi.importing = true;
     var okCount = 0, failNames = [], target = mediaUi.selected || '';
     var idx = 0;
@@ -3327,8 +4472,8 @@
           renderMusicTab();
           var msg = okCount + ' fichier' + (okCount > 1 ? 's' : '') + ' importé' + (okCount > 1 ? 's' : '');
           if (target && playlistById(target)) msg += ' (ajouté' + (okCount > 1 ? 's' : '') + ' à « ' + playlistById(target).name + ' »)';
-          if (rejected.length) msg += ' · ignoré : ' + rejected.join(', ');
-          if (failNames.length) msg += ' · échec : ' + failNames.join(', ');
+          if (rejected.length) msg += ' · ignoré : ' + rejected.slice(0, 6).join(', ') + (rejected.length > 6 ? '… (+' + (rejected.length - 6) + ')' : '');
+          if (failNames.length) msg += ' · échec : ' + failNames.slice(0, 6).join(', ') + (failNames.length > 6 ? '…' : '');
           setMediaNote(msg + '.');
         });
       }
@@ -3337,7 +4482,8 @@
       syncMediaStatus();
       mediaUi.editing = null;
       f.arrayBuffer().then(function (buf) {
-        var q = 'filename=' + encodeURIComponent(f.name) + '&title=' + encodeURIComponent(cleanTrackText(f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' '), 120)) + '&artist=&target=' + encodeURIComponent(target);
+        // Titre, artiste et pochette vides : le serveur lit les tags (ID3, M4A, FLAC) et se rabat sur le nom du fichier.
+        var q = 'filename=' + encodeURIComponent(f.name) + '&title=&artist=&target=' + encodeURIComponent(target);
         return mediaFetch('/import?' + q, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: buf }, 180000);
       }).then(function (j) {
         okCount++;
@@ -3352,95 +4498,181 @@
 
   /* ------------------------------ Téléchargement ----------------------------- */
 
-  function stopJobTimer() {
-    if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
+  function searchThumbUrl(id) {
+    return mediaUrl('/ytthumb/' + encodeURIComponent(String(id || '')), true);
   }
 
-  function addFromUrl() {
-    if (mediaUi.job) { setMediaNote('Un téléchargement est déjà en cours : patiente ou annule-le.'); return; }
-    if (mediaUi.importing) { setMediaNote('Un import de fichiers est en cours.'); return; }
-    var input = els.mediaUrl ? els.mediaUrl.value : '';
-    var parsed = parseMusicInput(input);
-    if (!parsed) { setMediaNote('Colle un lien YouTube (ou d\u2019une playlist) ou tape le nom d\u2019un titre.'); if (els.mediaUrl) { try { els.mediaUrl.focus(); } catch (e) { } } return; }
-    if (!mediaUi.online) { setMediaNote('Serveur local hors ligne : relance Spotify depuis « Spotify Portable.exe ».'); return; }
-    if (!mediaUi.ytdlp && parsed.type !== 'search-fallback') {
-      setMediaNote('yt-dlp est introuvable : remets « yt-dlp.exe » dans le dossier Bin du projet, ou importe des fichiers.');
+  function renderSearch() {
+    if (!els.search) return;
+    var s = mediaUi.search;
+    if (!s) {
+      els.search.hidden = true;
+      if (els.search.__sig !== '') { els.search.innerHTML = ''; els.search.__sig = ''; }
       return;
     }
+    els.search.hidden = false;
+    var sig = s.query + '|' + (s.loading ? 'L' : '') + '|' + (s.error || '') + '|';
+    if (s.items) for (var k = 0; k < s.items.length; k++) sig += s.items[k].id + ':' + s.items[k].title + ':' + s.items[k].duration + '|';
+    if (els.search.__sig === sig) return;
+    els.search.__sig = sig;
+    var html = '<div class="sp-yt-head"><span class="sp-yt-title">' + (s.loading ? 'Recherche « ' + esc(s.query) + ' »…' : 'Résultats pour « ' + esc(s.query) + ' »') + '</span>' +
+      '<button type="button" class="sp-icon-btn sp-yt-close" data-sp-yt-close title="Fermer les résultats" aria-label="Fermer les résultats">' + UI.x + '</button></div>';
+    if (s.loading) {
+      html += '<div class="sp-yt-msg">Recherche des meilleurs résultats sur YouTube…</div>';
+    } else if (s.error) {
+      html += '<div class="sp-yt-msg sp-yt-err">' + esc(s.error) + '</div>';
+    } else if (s.items && s.items.length) {
+      html += '<div class="sp-yt-list">';
+      for (var i = 0; i < s.items.length; i++) {
+        var it = s.items[i];
+        html += '<button type="button" class="sp-yt-item" data-sp-yt-pick="' + i + '" title="Télécharger ce titre">' +
+          '<span class="sp-yt-thumb"><img src="' + esc(searchThumbUrl(it.id)) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"></span>' +
+          '<span class="sp-yt-info"><span class="sp-yt-item-title">' + esc(it.title) + '</span><span class="sp-yt-item-sub">' + esc(it.channel || 'Chaîne inconnue') + (it.duration ? ' · ' + fmtTime(it.duration) : '') + '</span></span>' +
+          '<span class="sp-yt-go">' + UI.down + '<span>Télécharger</span></span>' +
+        '</button>';
+      }
+      html += '</div>' +
+        '<div class="sp-yt-foot">Choisis un titre : il rejoint la file d\u2019attente ci-dessous avec le format sélectionné.</div>';
+    }
+    els.search.innerHTML = html;
+  }
+
+  function searchYoutube(query) {
+    var q = cleanTrackText(query || '', 160);
+    if (q.length < 2) { setMediaNote('Tape au moins 2 caractères pour chercher un titre.'); return; }
+    if (!mediaUi.online) { setMediaNote('Serveur local hors ligne : relance Spotify depuis « Spotify Portable.exe ».'); return; }
+    if (!mediaUi.ytdlp) { setMediaNote('yt-dlp est introuvable : remets « yt-dlp.exe » dans le dossier Bin du projet, ou importe des fichiers.'); return; }
+    mediaUi.search = { query: q, items: [], loading: true, error: '', searched: false };
+    renderSearch();
+    syncMediaStatus();
+    mediaFetch('/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q, limit: 5 }) }, 50000).then(function (j) {
+      if (!mediaUi.search || mediaUi.search.query !== q) return;
+      var norm = normalizeSearchResults(j, q);
+      mediaUi.search = { query: q, items: norm.items, loading: false, error: norm.items.length ? '' : 'Aucun résultat trouvé pour « ' + q + ' ».', searched: true };
+      renderSearch();
+      syncMediaStatus();
+      if (norm.items.length) setMediaNote(norm.items.length + ' résultat' + (norm.items.length > 1 ? 's' : '') + ' pour « ' + q + ' » : choisis le titre à télécharger.');
+    }).catch(function (e) {
+      if (!mediaUi.search || mediaUi.search.query !== q) return;
+      mediaUi.search = { query: q, items: [], loading: false, error: (e && e.message ? e.message : 'Recherche impossible'), searched: true };
+      renderSearch();
+      syncMediaStatus();
+      setMediaNote('Recherche impossible : ' + (e && e.message ? e.message : 'erreur'));
+    });
+  }
+
+  function pickSearchResult(index) {
+    var s = mediaUi.search;
+    if (!s || !s.items || index < 0 || index >= s.items.length) return;
+    var it = s.items[index];
+    mediaUi.search = null;
+    renderSearch();
+    syncMediaStatus();
+    enqueueDownload({ input: it.url, source: 'url', label: it.title, searchTitle: it.title });
+  }
+
+  /* Ajoute un téléchargement à la file d'attente du serveur local (plusieurs jobs possibles). */
+  function enqueueDownload(opts) {
+    opts = opts || {};
+    if (mediaUi.importing) { setMediaNote('Un import de fichiers est en cours.'); return Promise.resolve(null); }
+    if (!mediaUi.online) { setMediaNote('Serveur local hors ligne : relance Spotify depuis « Spotify Portable.exe ».'); return Promise.resolve(null); }
+    if (!mediaUi.ytdlp) { setMediaNote('yt-dlp est introuvable : remets « yt-dlp.exe » dans le dossier Bin du projet, ou importe des fichiers.'); return Promise.resolve(null); }
     var body = {
-      input: parsed.value,
-      source: parsed.type,
+      input: opts.input,
+      source: opts.source || 'url',
       mode: els.mediaMode ? els.mediaMode.value : 'm4a',
-      playlist: !!(els.mediaPlaylist && els.mediaPlaylist.checked),
+      playlist: !!(els.mediaPlaylist && els.mediaPlaylist.checked) && (opts.source || 'url') === 'url',
       title: cleanTrackText(els.mediaTitle ? els.mediaTitle.value : '', 120),
       artist: cleanTrackText(els.mediaArtist ? els.mediaArtist.value : '', 80),
       target: els.mediaTarget ? (els.mediaTarget.value || '') : ''
     };
     if (body.target && !playlistById(body.target)) body.target = '';
-    mediaUi.job = { id: '', state: 'queued', progress: 0, stage: parsed.type === 'search' ? 'Recherche du titre…' : 'Mise en file d\u2019attente…', title: '' };
+    var label = cleanTrackText(opts.label || body.input, 160);
+    var local = normalizeJob({
+      id: 'tmp' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36),
+      state: 'queued', progress: 0, stage: 'Mise en file d\u2019attente…', label: label, mode: body.mode,
+      target: body.target, title: opts.searchTitle || '', source: body.source, seq: 9e14 + mediaUi.queue.length
+    });
+    mediaUi.queue.push(local);
     renderJob();
     syncMediaStatus();
-    mediaFetch('/add-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 15000).then(function (j) {
-      mediaUi.job.id = j.jobId;
+    return mediaFetch('/add-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 15000).then(function (j) {
+      var idx = findQueued(local.id);
+      if (idx >= 0) mediaUi.queue.splice(idx, 1);
+      if (j && j.job) {
+        var real = normalizeJob(j.job);
+        if (cancelledTmpJobs[local.id]) {
+          // L'utilisateur a annulé avant la réponse du serveur : on annule la vraie tâche et on ne la remet pas dans la file.
+          delete cancelledTmpJobs[local.id];
+          if (real.id && real.id.indexOf('tmp') !== 0) {
+            mediaFetch('/job/' + encodeURIComponent(real.id) + '/cancel', { method: 'POST' }, 5000).catch(function () { });
+          }
+          sortQueue();
+          syncLegacyJob();
+          renderJob();
+          syncMediaStatus();
+          if (!mediaUi.queue.length) stopQueueTimer();
+          setMediaNote('Téléchargement annulé.');
+          return j;
+        }
+        real.label = label;
+        mediaUi.queue.push(real);
+      }
+      sortQueue();
+      syncLegacyJob();
+      renderJob();
+      syncMediaStatus();
       if (els.mediaTitle) els.mediaTitle.value = '';
       if (els.mediaArtist) els.mediaArtist.value = '';
-      setMediaNote('Téléchargement lancé' + (parsed.type === 'search' ? ' pour « ' + parsed.value + ' »' : '') + '…');
-      stopJobTimer();
-      jobTimer = setInterval(pollJob, 650);
-      pollJob();
+      setMediaNote('Téléchargement ajouté à la file d\u2019attente' + (mediaUi.queue.length > 1 ? ' (' + mediaUi.queue.length + ' en attente)' : '') + '.');
+      pollQueue();
+      return j;
     }).catch(function (e) {
-      mediaUi.job = null;
+      delete cancelledTmpJobs[local.id];
+      var i2 = findQueued(local.id);
+      if (i2 >= 0) mediaUi.queue.splice(i2, 1);
+      syncLegacyJob();
       renderJob();
       syncMediaStatus();
       setMediaNote('Impossible de lancer le téléchargement : ' + (e && e.message ? e.message : 'erreur'));
+      return null;
     });
   }
 
-  function pollJob() {
-    var job = mediaUi.job;
-    if (!job || !job.id) return;
-    mediaFetch('/job/' + encodeURIComponent(job.id), {}, 6000).then(function (j) {
-      if (!mediaUi.job || mediaUi.job.id !== job.id) return;
-      mediaUi.job.state = j.state;
-      mediaUi.job.progress = Number(j.progress) || 0;
-      mediaUi.job.stage = j.stage || '';
-      mediaUi.job.title = j.title || '';
-      renderJob();
-      syncMediaStatus();
-      if (j.state === 'done') {
-        stopJobTimer();
-        var target = playlistById(j.target || '');
-        var addedIds = Array.isArray(j.tracks) ? j.tracks : [];
-        if (target && addedIds.length) {
-          for (var i = 0; i < addedIds.length; i++) if (target.trackIds.indexOf(addedIds[i]) < 0 && target.trackIds.length < 500) target.trackIds.push(addedIds[i]);
-          savePlaylists();
-        }
-        mediaUi.job = null;
-        renderJob();
-        loadLibrary().then(function () {
-          renderMusicTab();
-          var n = addedIds.length;
-          setMediaNote((n > 1 ? n + ' titres ajoutés' : '« ' + (j.title || 'Titre') + ' » ajouté') + ' à ta musique' + (target && n ? ' et à la playlist « ' + target.name + ' »' : '') + '.');
-        });
-      } else if (j.state === 'error' || j.state === 'cancelled') {
-        stopJobTimer();
-        mediaUi.job = null;
-        renderJob();
-        syncMediaStatus();
-        setMediaNote(j.state === 'cancelled' ? 'Téléchargement annulé.' : ('Échec du téléchargement : ' + (j.error || 'erreur inconnue')));
-      }
-    }).catch(function () { /* serveur momentanément occupé : on retentera au prochain tick */ });
+  function addFromUrl() {
+    if (mediaUi.importing) { setMediaNote('Un import de fichiers est en cours.'); return; }
+    var input = els.mediaUrl ? els.mediaUrl.value : '';
+    var parsed = parseMusicInput(input);
+    if (!parsed) { setMediaNote('Colle un lien YouTube (ou d\u2019une playlist) ou tape le nom d\u2019un titre.'); if (els.mediaUrl) { try { els.mediaUrl.focus(); } catch (e) { } } return; }
+    if (!mediaUi.online) { setMediaNote('Serveur local hors ligne : relance Spotify depuis « Spotify Portable.exe ».'); return; }
+    if (!mediaUi.ytdlp) { setMediaNote('yt-dlp est introuvable : remets « yt-dlp.exe » dans le dossier Bin du projet, ou importe des fichiers.'); return; }
+    if (parsed.type === 'url') enqueueDownload({ input: parsed.value, source: 'url', label: parsed.value });
+    else searchYoutube(parsed.value);
   }
 
-  function cancelMediaJob() {
-    var job = mediaUi.job;
-    if (!job) return;
-    if (job.id) { mediaFetch('/job/' + encodeURIComponent(job.id) + '/cancel', { method: 'POST' }, 5000).catch(function () { }); }
-    stopJobTimer();
-    mediaUi.job = null;
+  function cancelMediaJob(id) {
+    var idx = findQueued(String(id || ''));
+    if (idx < 0) return;
+    var job = mediaUi.queue[idx];
+    job.cancelledLocally = true;
+    var isTmp = !job.id || job.id.indexOf('tmp') === 0;
+    if (isTmp) {
+      cancelledTmpJobs[job.id] = Date.now();
+      var ck = Object.keys(cancelledTmpJobs);
+      if (ck.length > 40) for (var ci = 0; ci < ck.length; ci++) { if (Date.now() - cancelledTmpJobs[ck[ci]] > 120000) delete cancelledTmpJobs[ck[ci]]; }
+    }
+    mediaUi.queue.splice(idx, 1);
+    sortQueue();
+    syncLegacyJob();
     renderJob();
     syncMediaStatus();
-    setMediaNote('Téléchargement annulé.');
+    var wasQueued = job.state !== 'running';
+    if (job.id && !isTmp) {
+      mediaFetch('/job/' + encodeURIComponent(job.id) + '/cancel', { method: 'POST' }, 5000).catch(function () { });
+    }
+    setMediaNote(wasQueued ? 'Téléchargement retiré de la file d\u2019attente.' : 'Téléchargement annulé.');
+    if (!mediaUi.queue.length) stopQueueTimer();
+    setTimeout(pollQueue, 250);
   }
 
   /* --------------------------------- Lecteur -------------------------------- */
@@ -3649,6 +4881,26 @@
     updatePlayerProgress();
   }
 
+  /* Aligne la barre « Ma musique » sur l'emplacement exact de la barre Spotify. */
+  function syncMpDock() {
+    if (!els.mp || els.mp.hidden) return;
+    var bar = document.querySelector('aside[data-testid="now-playing-bar"]');
+    if (!bar) return;
+    try {
+      var r = bar.getBoundingClientRect();
+      if (r.width < 120 || r.height < 24) return;
+      var cs = window.getComputedStyle(bar);
+      var vw = window.innerWidth || document.documentElement.clientWidth;
+      var vh = window.innerHeight || document.documentElement.clientHeight;
+      var st = els.mp.style;
+      st.setProperty('--sp-dock-left', Math.max(0, r.left) + 'px');
+      st.setProperty('--sp-dock-right', Math.max(0, vw - r.right) + 'px');
+      st.setProperty('--sp-dock-bottom', Math.max(0, vh - r.bottom) + 'px');
+      st.setProperty('--sp-dock-height', r.height + 'px');
+      if (cs.borderTopLeftRadius) st.setProperty('--sp-dock-radius', cs.borderTopLeftRadius);
+    } catch (e) { }
+  }
+
   function updatePlayerProgress() {
     if (!els.mp || els.mp.hidden) return;
     var dur = (mediaAudio && isFinite(mediaAudio.duration) && mediaAudio.duration > 0) ? mediaAudio.duration : mp.duration;
@@ -3669,6 +4921,7 @@
     els.mp.hidden = false;
     els.mp.classList.add('sp-on');
     document.documentElement.classList.add('sp-mp-open');
+    syncMpDock();
     setText(els.mpTitle, t.title || 'Sans titre');
     setText(els.mpArtist, t.artist || 'Artiste inconnu');
     var cov = coverUrl(t);
@@ -3783,6 +5036,293 @@
     positionTabInk(!!user);
     if (id === 'music' && panelOpen) refreshMedia(false);
     if (id === 'look') updateStage();
+    if (id === 'tools') { refreshCacheSize(); syncMaintUi(); syncAboutUi(); }
+    if (id === 'presets') syncAutoBackupUi();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Paroles : panneau latéral (lecteur « Ma musique » ou Spotify)       */
+  /* ------------------------------------------------------------------ */
+  var lyrics = {
+    open: false, key: '', loading: false, found: false, status: 'idle', reason: '',
+    source: '', cached: false, synced: false, lines: [], active: -1, lastActive: -2,
+    instrumental: false, track: null, reqSeq: 0, online: true, timer: null,
+    note: '', error: '', sig: ''
+  };
+
+  function loadLyricsOnline() {
+    try { lyrics.online = window.localStorage.getItem(LYRICS_ONLINE_KEY) !== '0'; }
+    catch (e) { lyrics.online = true; }
+  }
+
+  function saveLyricsOnline() {
+    try { window.localStorage.setItem(LYRICS_ONLINE_KEY, lyrics.online ? '1' : '0'); } catch (e) { }
+  }
+
+  function setLyricsOnline(v) {
+    lyrics.online = !!v;
+    saveLyricsOnline();
+    syncLyricsUi();
+    if (lyrics.open) loadLyrics(true);
+  }
+
+  function localTrackActive() {
+    return !!(mp.id && els.mp && !els.mp.hidden && trackById(mp.id));
+  }
+
+  /* Infos du morceau Spotify en cours de lecture (lus dans la barre de lecture native). */
+  function spotifyNowPlayingInfo() {
+    try {
+      var w = document.querySelector('aside[data-testid="now-playing-bar"] [data-testid="now-playing-widget"]') || document.querySelector('[data-testid="now-playing-widget"]');
+      if (!w) return null;
+      var titleEl = w.querySelector('[data-testid="context-item-link"]');
+      var title = titleEl ? String(titleEl.textContent || '').trim() : '';
+      if (!title) return null;
+      var artistEls = w.querySelectorAll('[data-testid="context-item-info-artist"]');
+      var names = [];
+      for (var i = 0; i < artistEls.length; i++) {
+        var t = String(artistEls[i].textContent || '').trim();
+        if (t && names.indexOf(t) < 0) names.push(t);
+      }
+      var dur = 0;
+      var dEl = document.querySelector('[data-testid="playback-duration"]');
+      if (dEl) dur = parseClock(dEl.textContent);
+      return { title: title, artist: names.join(', '), duration: dur > 0 ? dur : 0 };
+    } catch (e) { return null; }
+  }
+
+  function lyricsCurrentTrack() {
+    if (localTrackActive()) {
+      var tr = trackById(mp.id);
+      return { kind: 'local', id: tr.id, title: String(tr.title || ''), artist: String(tr.artist || ''), duration: Number(tr.duration) || 0 };
+    }
+    var sp = spotifyNowPlayingInfo();
+    if (sp) return { kind: 'spotify', id: '', title: sp.title, artist: sp.artist, duration: sp.duration || 0 };
+    return null;
+  }
+
+  function lyricsTrackKeyOf(tr) {
+    return tr ? (tr.kind === 'local' ? 'L:' + tr.id : 'S:' + lyricsTrackKey(tr)) : '';
+  }
+
+  function lyricsPosition() {
+    if (localTrackActive()) {
+      var a = mediaAudio;
+      if (a && isFinite(a.currentTime)) return a.currentTime || 0;
+      return mp.time || 0;
+    }
+    var pEl = document.querySelector('[data-testid="playback-position"]');
+    if (pEl) { var p = parseClock(pEl.textContent); if (p >= 0) return p; }
+    return 0;
+  }
+
+  function lyricsSourceLabel() {
+    if (lyrics.status !== 'ready') return '';
+    if (lyrics.source === 'fichier') return 'fichier local';
+    if (lyrics.source === 'tags') return 'tags du fichier';
+    if (lyrics.source === 'lrclib') return lyrics.cached ? 'LRCLIB · cache' : 'LRCLIB';
+    return lyrics.source || '';
+  }
+
+  function loadLyrics(force) {
+    if (!lyrics.open) return;
+    var tr = lyricsCurrentTrack();
+    var key = lyricsTrackKeyOf(tr);
+    var seq = ++lyrics.reqSeq;
+    if (!tr) {
+      lyrics.track = null; lyrics.key = ''; lyrics.loading = false; lyrics.found = false; lyrics.status = 'empty';
+      lyrics.reason = 'no_track'; lyrics.lines = []; lyrics.active = -1; lyrics.lastActive = -2; lyrics.synced = false;
+      lyrics.source = ''; lyrics.note = ''; lyrics.sig = '';
+      renderLyrics();
+      return;
+    }
+    var changed = key !== lyrics.key;
+    lyrics.track = tr; lyrics.key = key; lyrics.loading = true; lyrics.status = 'loading'; lyrics.found = false;
+    lyrics.lines = []; lyrics.active = -1; lyrics.lastActive = -2; lyrics.synced = false; lyrics.source = ''; lyrics.cached = false;
+    lyrics.instrumental = false; lyrics.reason = ''; lyrics.error = ''; lyrics.sig = '';
+    if (changed) lyrics.note = '';
+    renderLyrics();
+    var qs = tr.kind === 'local'
+      ? 'track=' + encodeURIComponent(tr.id)
+      : 'title=' + encodeURIComponent(tr.title) + '&artist=' + encodeURIComponent(tr.artist) + '&duration=' + encodeURIComponent(String(Math.round(tr.duration || 0)));
+    qs += '&online=' + (lyrics.online ? '1' : '0');
+    if (force) qs += '&refresh=1';
+    mediaFetch('/lyrics?' + qs, {}, 20000).then(function (j) {
+      if (seq !== lyrics.reqSeq || !lyrics.open) return;
+      if (lyricsTrackKeyOf(lyricsCurrentTrack()) !== key) return; // morceau changé entre-temps : le tick rechargera
+      lyrics.loading = false;
+      if (j && j.found) {
+        var txt = (j.syncedLyrics && String(j.syncedLyrics).trim()) ? String(j.syncedLyrics) : String(j.plainLyrics || '');
+        var lrc = parseLrc(txt);
+        lyrics.found = true; lyrics.status = 'ready'; lyrics.synced = !!lrc.synced; lyrics.lines = lrc.lines;
+        lyrics.instrumental = !!j.instrumental; lyrics.source = String(j.source || 'lrclib'); lyrics.cached = !!j.cached;
+        lyrics.reason = ''; lyrics.error = ''; lyrics.sig = ''; lyrics.lastActive = -2;
+      } else {
+        lyrics.found = false; lyrics.status = 'empty'; lyrics.reason = (j && j.reason) || 'notfound';
+        lyrics.error = (j && j.message) || ''; lyrics.lines = []; lyrics.active = -1; lyrics.lastActive = -2; lyrics.synced = false; lyrics.sig = '';
+      }
+      renderLyrics();
+    }, function (e) {
+      if (seq !== lyrics.reqSeq) return;
+      lyrics.loading = false; lyrics.found = false; lyrics.status = 'empty'; lyrics.reason = 'error';
+      lyrics.error = (e && e.message) ? e.message : 'serveur local injoignable.'; lyrics.sig = '';
+      renderLyrics();
+    });
+  }
+
+  function setLyricsActive(idx) {
+    if (!els.lyricsLines) return;
+    if (idx === lyrics.lastActive) return;
+    var old = els.lyricsLines.querySelector('.sp-lyr-line.sp-on');
+    if (old) old.classList.remove('sp-on');
+    lyrics.lastActive = idx; lyrics.active = idx;
+    if (idx < 0) return;
+    var el = els.lyricsLines.querySelector('[data-sp-lyr-i="' + idx + '"]');
+    if (!el) return;
+    el.classList.add('sp-on');
+    try {
+      var body = els.lyricsBody;
+      var target = el.offsetTop - body.clientHeight * 0.34 + el.offsetHeight / 2;
+      if (target < 0) target = 0;
+      var reduce = !!(state && state.reduceMotion) || document.documentElement.classList.contains('sp-reduce-motion');
+      if (typeof body.scrollTo === 'function') body.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' });
+      else body.scrollTop = target;
+    } catch (e) { }
+  }
+
+  function renderLyrics() {
+    if (!els.lyrics) return;
+    var tr = lyrics.track;
+    setText(els.lyricsTitle, tr ? (tr.title || 'Sans titre') : 'Aucun morceau');
+    var sub = '';
+    if (tr) sub = (tr.artist || (tr.kind === 'local' ? 'Ma musique' : 'Spotify')) + (tr.kind === 'local' ? ' · Ma musique' : ' · Spotify');
+    setText(els.lyricsArtist, sub);
+    setText(els.lyricsSrc, lyricsSourceLabel());
+    var linesEl = els.lyricsLines, stateEl = els.lyricsState, body = els.lyricsBody;
+    var stateMsg = '';
+    if (lyrics.loading) stateMsg = 'Recherche des paroles…';
+    else if (!tr) stateMsg = 'Aucun morceau en cours. Lance un titre dans Spotify ou dans « Ma musique » pour voir ses paroles.';
+    else if (lyrics.status === 'empty') {
+      if (lyrics.reason === 'offline_disabled') stateMsg = 'Recherche de paroles en ligne désactivée (onglet Outils → Paroles).' + (tr.kind === 'local' ? ' Tu peux importer un fichier .lrc ou .txt pour ce morceau.' : '');
+      else if (lyrics.reason === 'offline') stateMsg = 'Paroles indisponibles : LRCLIB injoignable (pas de connexion ?).';
+      else if (lyrics.reason === 'error') stateMsg = 'Paroles indisponibles : ' + (lyrics.error || 'serveur local injoignable.');
+      else stateMsg = 'Paroles introuvables pour ce morceau.' + (tr.kind === 'local' ? ' Tu peux importer un fichier .lrc ou .txt (bouton en haut à droite).' : '');
+    }
+    var showLines = lyrics.status === 'ready' && lyrics.lines.length > 0 && !lyrics.instrumental;
+    if (!showLines) {
+      if (stateMsg) { stateEl.hidden = false; stateEl.textContent = stateMsg; }
+      else if (lyrics.status === 'ready' && lyrics.instrumental) { stateEl.hidden = false; stateEl.textContent = 'Morceau instrumental (pas de paroles).'; }
+      else { stateEl.hidden = true; stateEl.textContent = ''; }
+      if (linesEl.firstChild) linesEl.innerHTML = '';
+      lyrics.sig = '';
+      lyrics.lastActive = -2; lyrics.active = -1;
+    } else {
+      stateEl.hidden = true; stateEl.textContent = '';
+      var first = lyrics.lines[0], last = lyrics.lines[lyrics.lines.length - 1];
+      var sig = lyrics.key + '|' + (lyrics.synced ? 's' : 'p') + '|' + lyrics.lines.length + '|' + (first ? first.t + ':' + first.text : '') + '|' + (last ? last.t + ':' + last.text : '');
+      if (sig !== lyrics.sig) {
+        var html = '';
+        for (var i = 0; i < lyrics.lines.length; i++) {
+          var ln = lyrics.lines[i];
+          html += '<div class="sp-lyr-line' + (lyrics.synced ? ' sp-lyr-sync' : '') + (lyrics.synced && tr && tr.kind === 'local' ? ' sp-lyr-click' : '') + (ln.text ? '' : ' sp-lyr-gap') + '"' +
+            (lyrics.synced ? ' data-sp-lyr-t="' + ln.t + '" data-sp-lyr-i="' + i + '"' : '') + '>' + esc(ln.text || '') + '</div>';
+        }
+        linesEl.innerHTML = html;
+        lyrics.sig = sig;
+        lyrics.lastActive = -2;
+        body.scrollTop = 0;
+      }
+      if (lyrics.synced) setLyricsActive(lyricsLineAt(lyrics.lines, lyricsPosition()));
+      else lyrics.active = -1;
+    }
+    if (els.lyricsNote) {
+      if (lyrics.note) { els.lyricsNote.hidden = false; els.lyricsNote.textContent = lyrics.note; }
+      else { els.lyricsNote.hidden = true; els.lyricsNote.textContent = ''; }
+    }
+    var foot = '';
+    if (lyrics.status === 'ready' && showLines) {
+      if (lyrics.synced) foot = (tr && tr.kind === 'local') ? 'Paroles synchronisées : clique une ligne pour y aller.' : 'Paroles synchronisées avec la lecture en cours.';
+      else foot = 'Paroles non synchronisées.';
+    }
+    setText(els.lyricsFoot, foot);
+    if (els.lyricsImport) {
+      var canImport = !!(tr && tr.kind === 'local');
+      els.lyricsImport.disabled = !canImport;
+      els.lyricsImport.title = canImport ? 'Importer un fichier .lrc ou .txt pour ce morceau' : 'Disponible pour les morceaux du lecteur « Ma musique »';
+    }
+  }
+
+  function lyricsTick() {
+    if (!lyrics.open) return;
+    var key = lyricsTrackKeyOf(lyricsCurrentTrack());
+    if (key !== lyrics.key) { loadLyrics(false); return; }
+    if (lyrics.status === 'ready' && lyrics.synced) setLyricsActive(lyricsLineAt(lyrics.lines, lyricsPosition()));
+  }
+
+  function openLyrics() {
+    if (!els.lyrics) return;
+    if (lyrics.open) { loadLyrics(false); return; }
+    lyrics.open = true;
+    els.lyrics.hidden = false;
+    if (document.documentElement) document.documentElement.classList.add('sp-lyrics-open');
+    if (lyrics.timer) clearInterval(lyrics.timer);
+    lyrics.timer = setInterval(function () { if (!document.hidden) { try { lyricsTick(); } catch (e) { } } }, 500);
+    syncLyricsUi();
+    loadLyrics(false);
+  }
+
+  function closeLyrics() {
+    if (!els.lyrics) return;
+    lyrics.open = false;
+    els.lyrics.hidden = true;
+    if (document.documentElement) document.documentElement.classList.remove('sp-lyrics-open');
+    if (lyrics.timer) { clearInterval(lyrics.timer); lyrics.timer = null; }
+    syncLyricsUi();
+  }
+
+  function toggleLyrics() { if (lyrics.open) closeLyrics(); else openLyrics(); }
+
+  function syncLyricsUi() {
+    if (els.lyricsOnline) els.lyricsOnline.checked = !!lyrics.online;
+    var pressed = lyrics.open ? 'true' : 'false';
+    if (els.lyricsFab) els.lyricsFab.setAttribute('aria-pressed', pressed);
+    if (els.mpLyrics) {
+      els.mpLyrics.setAttribute('aria-pressed', pressed);
+      if (lyrics.open) els.mpLyrics.classList.add('sp-on'); else els.mpLyrics.classList.remove('sp-on');
+    }
+    if (els.lyricsImport) els.lyricsImport.disabled = !(lyrics.track && lyrics.track.kind === 'local');
+  }
+
+  function pickLyricsFile() {
+    var tr = lyrics.track || lyricsCurrentTrack();
+    if (!(tr && tr.kind === 'local')) {
+      lyrics.note = 'L\'import de paroles (fichier .lrc ou .txt) concerne les morceaux du lecteur « Ma musique ».';
+      renderLyrics();
+      return;
+    }
+    if (els.lyricsFile) { try { els.lyricsFile.value = ''; els.lyricsFile.click(); } catch (e) { } }
+  }
+
+  function importLyricsFile(file) {
+    var tr = lyrics.track;
+    if (!file || !(tr && tr.kind === 'local')) return;
+    var id = tr.id;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result || '');
+      if (!text.trim()) { lyrics.note = 'Fichier de paroles vide.'; renderLyrics(); return; }
+      if (text.length > 200000) { lyrics.note = 'Fichier de paroles trop long (200 Ko maximum).'; renderLyrics(); return; }
+      lyrics.note = 'Enregistrement des paroles…'; renderLyrics();
+      mediaFetch('/lyrics/' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) }, 15000).then(function () {
+        lyrics.note = 'Paroles enregistrées pour ce morceau (fichier local).';
+        if (lyrics.open) loadLyrics(true); else renderLyrics();
+      }, function (e) {
+        lyrics.note = 'Import des paroles impossible : ' + ((e && e.message) || 'erreur');
+        renderLyrics();
+      });
+    };
+    reader.onerror = function () { lyrics.note = 'Lecture du fichier impossible.'; renderLyrics(); };
+    reader.readAsText(file);
   }
 
   /* ------------------------------------------------------------------ */
@@ -3808,6 +5348,92 @@
       document.body.appendChild(fab);
     }
     els.fab = fab;
+
+    // Bouton « Paroles » (à gauche du bouton Personnaliser) + panneau latéral des paroles.
+    var lfab = document.getElementById('sp-lyrics-fab');
+    if (!lfab) {
+      lfab = document.createElement('button');
+      lfab.type = 'button';
+      lfab.id = 'sp-lyrics-fab';
+      lfab.title = 'Afficher les paroles';
+      lfab.setAttribute('aria-label', 'Afficher les paroles');
+      lfab.setAttribute('aria-pressed', 'false');
+      lfab.innerHTML = '<span class="sp-lyrics-fab-ico" aria-hidden="true">' + UI.lyrics + '</span><span class="sp-lyrics-fab-label">Paroles</span>';
+      var lfabEvents = ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick', 'keydown', 'keyup', 'wheel', 'contextmenu'];
+      for (var lf = 0; lf < lfabEvents.length; lf++) lfab.addEventListener(lfabEvents[lf], stop, false);
+      lfab.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleLyrics();
+      });
+      document.body.appendChild(lfab);
+    }
+    els.lyricsFab = lfab;
+
+    var lyrEl = document.getElementById('sp-lyrics');
+    if (!lyrEl) {
+      lyrEl = document.createElement('aside');
+      lyrEl.id = 'sp-lyrics';
+      lyrEl.className = 'sp-lyrics';
+      lyrEl.hidden = true;
+      lyrEl.setAttribute('role', 'region');
+      lyrEl.setAttribute('aria-label', 'Paroles');
+      lyrEl.innerHTML =
+        '<div class="sp-lyr-head">' +
+          '<div class="sp-lyr-head-txt">' +
+            '<div class="sp-lyr-kicker"><span>Paroles</span><span class="sp-lyr-src" data-sp-lyr-src></span></div>' +
+            '<div class="sp-lyr-title" data-sp-lyr-title>Aucun morceau</div>' +
+            '<div class="sp-lyr-artist" data-sp-lyr-artist></div>' +
+          '</div>' +
+          '<div class="sp-lyr-actions">' +
+            '<button type="button" class="sp-lyr-btn" data-sp-lyr-import title="Importer un fichier .lrc ou .txt" aria-label="Importer des paroles (.lrc ou .txt)">' + UI.down + '</button>' +
+            '<button type="button" class="sp-lyr-btn" data-sp-lyr-refresh title="Rechercher à nouveau" aria-label="Rechercher à nouveau les paroles">' + UI.refresh + '</button>' +
+            '<button type="button" class="sp-lyr-btn sp-lyr-close" data-sp-lyr-close title="Fermer les paroles" aria-label="Fermer les paroles">' + UI.x + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<input type="file" accept=".lrc,.txt,text/plain" data-sp-lyr-file hidden>' +
+        '<div class="sp-lyr-body" data-sp-lyr-body>' +
+          '<div class="sp-lyr-state" data-sp-lyr-state hidden></div>' +
+          '<div class="sp-lyr-lines" data-sp-lyr-lines></div>' +
+          '<div class="sp-lyr-note" data-sp-lyr-note hidden></div>' +
+        '</div>' +
+        '<div class="sp-lyr-foot" data-sp-lyr-foot></div>';
+      document.body.appendChild(lyrEl);
+      var stopLyr = ['mousedown', 'mouseup', 'pointerdown', 'dblclick', 'wheel', 'contextmenu'];
+      for (var lk = 0; lk < stopLyr.length; lk++) lyrEl.addEventListener(stopLyr[lk], stop, false);
+      lyrEl.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('[data-sp-lyr-close]')) { e.preventDefault(); e.stopPropagation(); closeLyrics(); return; }
+        if (t.closest('[data-sp-lyr-refresh]')) { e.preventDefault(); e.stopPropagation(); lyrics.note = ''; loadLyrics(true); return; }
+        if (t.closest('[data-sp-lyr-import]')) { e.preventDefault(); e.stopPropagation(); pickLyricsFile(); return; }
+        var line = t.closest('.sp-lyr-line[data-sp-lyr-t]');
+        if (line && localTrackActive() && mediaAudio) {
+          var sec = parseFloat(line.getAttribute('data-sp-lyr-t'));
+          if (isFinite(sec)) {
+            try { mediaAudio.currentTime = Math.max(0, sec); mp.time = mediaAudio.currentTime; updatePlayerProgress(); } catch (er) { }
+          }
+        }
+      });
+      lyrEl.querySelector('[data-sp-lyr-file]').addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        try { e.target.value = ''; } catch (e2) { }
+        if (f) importLyricsFile(f);
+      });
+    }
+    els.lyrics = lyrEl;
+    els.lyricsTitle = lyrEl.querySelector('[data-sp-lyr-title]');
+    els.lyricsArtist = lyrEl.querySelector('[data-sp-lyr-artist]');
+    els.lyricsSrc = lyrEl.querySelector('[data-sp-lyr-src]');
+    els.lyricsBody = lyrEl.querySelector('[data-sp-lyr-body]');
+    els.lyricsLines = lyrEl.querySelector('[data-sp-lyr-lines]');
+    els.lyricsState = lyrEl.querySelector('[data-sp-lyr-state]');
+    els.lyricsNote = lyrEl.querySelector('[data-sp-lyr-note]');
+    els.lyricsFoot = lyrEl.querySelector('[data-sp-lyr-foot]');
+    els.lyricsFile = lyrEl.querySelector('[data-sp-lyr-file]');
+    els.lyricsImport = lyrEl.querySelector('[data-sp-lyr-import]');
+    els.lyricsRefresh = lyrEl.querySelector('[data-sp-lyr-refresh]');
+    if (lyrics.open && lyrEl.hidden) { lyrEl.hidden = false; }
 
     // Pastille de sommeil flottante (visible quand le minuteur tourne, hors panneau).
     var spill = document.getElementById('sp-sleep-pill');
@@ -3841,23 +5467,30 @@
       mpEl.setAttribute('role', 'region');
       mpEl.setAttribute('aria-label', 'Lecteur Ma musique');
       mpEl.innerHTML =
-        '<div class="sp-mp-art" data-sp-mp-art aria-hidden="true"></div>' +
-        '<div class="sp-mp-main">' +
-          '<div class="sp-mp-meta"><span class="sp-mp-tag">Ma musique</span><span class="sp-mp-title" data-sp-mp-title></span><span class="sp-mp-artist" data-sp-mp-artist></span></div>' +
+        '<div class="sp-mp-left">' +
+          '<div class="sp-mp-art" data-sp-mp-art aria-hidden="true"></div>' +
+          '<div class="sp-mp-info">' +
+            '<span class="sp-mp-title" data-sp-mp-title></span>' +
+            '<span class="sp-mp-sub"><span class="sp-mp-artist" data-sp-mp-artist></span><span class="sp-mp-src">Ma musique</span></span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sp-mp-center">' +
+          '<div class="sp-mp-ctl">' +
+            '<button type="button" class="sp-mp-btn sp-mp-opt" data-sp-mp="shuffle" title="Aléatoire" aria-label="Aléatoire" aria-pressed="false">' + UI.shuffle + '</button>' +
+            '<button type="button" class="sp-mp-btn" data-sp-mp="prev" title="Précédent" aria-label="Précédent">' + UI.prev + '</button>' +
+            '<button type="button" class="sp-mp-btn sp-mp-play" data-sp-mp="toggle" title="Lecture / pause" aria-label="Lire">' + UI.play + '</button>' +
+            '<button type="button" class="sp-mp-btn" data-sp-mp="next" title="Suivant" aria-label="Suivant">' + UI.next + '</button>' +
+            '<button type="button" class="sp-mp-btn sp-mp-opt" data-sp-mp="repeat" title="Répétition désactivée" aria-label="Répétition désactivée">' + UI.repeat + '</button>' +
+          '</div>' +
           '<div class="sp-mp-seek"><span class="sp-mp-time" data-sp-mp-cur>0:00</span><div class="sp-mp-bar" data-sp-mp-bar role="slider" aria-label="Position dans le morceau"><i data-sp-mp-fill></i><b></b></div><span class="sp-mp-time" data-sp-mp-dur>0:00</span></div>' +
         '</div>' +
-        '<div class="sp-mp-ctl">' +
-          '<button type="button" class="sp-mp-btn sp-mp-opt" data-sp-mp="shuffle" title="Aléatoire" aria-label="Aléatoire" aria-pressed="false">' + UI.shuffle + '</button>' +
-          '<button type="button" class="sp-mp-btn" data-sp-mp="prev" title="Précédent" aria-label="Précédent">' + UI.prev + '</button>' +
-          '<button type="button" class="sp-mp-btn sp-mp-play" data-sp-mp="toggle" title="Lecture / pause" aria-label="Lire">' + UI.play + '</button>' +
-          '<button type="button" class="sp-mp-btn" data-sp-mp="next" title="Suivant" aria-label="Suivant">' + UI.next + '</button>' +
-          '<button type="button" class="sp-mp-btn sp-mp-opt" data-sp-mp="repeat" title="Répétition désactivée" aria-label="Répétition désactivée">' + UI.repeat + '</button>' +
-        '</div>' +
         '<div class="sp-mp-side">' +
+          '<button type="button" class="sp-mp-btn sp-mp-lyr" data-sp-mp="lyrics" title="Paroles" aria-label="Paroles" aria-pressed="false">' + UI.lyrics + '</button>' +
           '<label class="sp-mp-vol"><span class="sp-mp-vol-ico" aria-hidden="true">' + UI.music + '</span><input type="range" data-sp-mp-vol min="0" max="100" step="1" value="80" aria-label="Volume du lecteur local"></label>' +
           '<button type="button" class="sp-mp-btn sp-mp-close" data-sp-mp="close" title="Arrêter le lecteur local" aria-label="Arrêter le lecteur local">' + UI.x + '</button>' +
         '</div>';
       document.body.appendChild(mpEl);
+      window.addEventListener('resize', function () { try { syncMpDock(); } catch (eR) { } });
       var stopEv = ['mousedown', 'mouseup', 'pointerdown', 'dblclick', 'wheel', 'contextmenu'];
       for (var k = 0; k < stopEv.length; k++) mpEl.addEventListener(stopEv[k], stop, false);
       mpEl.addEventListener('click', function (e) {
@@ -3873,6 +5506,7 @@
         else if (act === 'next') skipLocal(1, true);
         else if (act === 'shuffle') toggleShuffle();
         else if (act === 'repeat') cycleRepeat();
+        else if (act === 'lyrics') toggleLyrics();
         else if (act === 'close') stopLocal();
       });
       var dragging = false;
@@ -3911,6 +5545,7 @@
     els.mpShuffle = mpEl.querySelector('[data-sp-mp="shuffle"]');
     els.mpRepeat = mpEl.querySelector('[data-sp-mp="repeat"]');
     els.mpVol = mpEl.querySelector('[data-sp-mp-vol]');
+    els.mpLyrics = mpEl.querySelector('[data-sp-mp="lyrics"]');
 
     var root = document.getElementById('sp-panel-root');
     if (!root) {
@@ -3980,13 +5615,47 @@
     els.mediaArtist = root.querySelector('[data-sp-media-artist]');
     els.mediaPlaylist = root.querySelector('[data-sp-media-playlist]');
     els.job = root.querySelector('[data-sp-job]');
-    els.jobStage = root.querySelector('[data-sp-job-stage]');
-    els.jobPct = root.querySelector('[data-sp-job-pct]');
-    els.jobFill = root.querySelector('[data-sp-job-fill]');
-    els.jobCancel = root.querySelector('[data-sp-job-cancel]');
     els.mediaHint = root.querySelector('[data-sp-media-hint]');
     els.mediaFileBtn = root.querySelector('[data-sp-media-files]');
     els.mediaFile = root.querySelector('[data-sp-media-file-input]');
+    els.mediaFolderBtn = root.querySelector('[data-sp-media-folder]');
+    els.mediaFolder = root.querySelector('[data-sp-media-folder-input]');
+    els.mediaRefresh = root.querySelector('[data-sp-media-refresh]');
+    els.search = root.querySelector('[data-sp-search]');
+    els.ytdlpVersion = root.querySelector('[data-sp-ytdlp-version]');
+    els.ytdlpUpdate = root.querySelector('[data-sp-ytdlp-update]');
+    els.plImportBtn = root.querySelector('[data-sp-pl-import]');
+    els.m3uFile = root.querySelector('[data-sp-m3u-file]');
+    // v1.5 : auto-réparation, entretien, À propos, sauvegarde automatique
+    els.repairBanner = root.querySelector('[data-sp-repair]');
+    els.updateBanner = root.querySelector('[data-sp-update-banner]');
+    els.updateBannerTitle = root.querySelector('[data-sp-update-banner-title]');
+    els.updateBannerSub = root.querySelector('[data-sp-update-banner-sub]');
+    els.discordKeep = root.querySelector('[data-sp-discord-keep]');
+    els.discordCount = root.querySelector('[data-sp-discord-count]');
+    els.lyricsOnline = root.querySelector('[data-sp-lyrics-online]');
+    els.cacheSize = root.querySelector('[data-sp-cache-size]');
+    els.clearCache = root.querySelector('[data-sp-clear-cache]');
+    els.openFolder = root.querySelector('[data-sp-open-folder]');
+    els.clearConfirm = root.querySelector('[data-sp-clear-confirm]');
+    els.clearConfirmText = root.querySelector('[data-sp-clear-confirm-text]');
+    els.clearOk = root.querySelector('[data-sp-clear-ok]');
+    els.maintNote = root.querySelector('[data-sp-maint-note]');
+    els.aboutLauncher = root.querySelector('[data-sp-about-launcher]');
+    els.aboutUi = root.querySelector('[data-sp-about-ui]');
+    els.aboutServer = root.querySelector('[data-sp-about-server]');
+    els.aboutSpotify = root.querySelector('[data-sp-about-spotify]');
+    els.aboutNews = root.querySelector('[data-sp-about-news]');
+    els.aboutUpdate = root.querySelector('[data-sp-about-update]');
+    els.aboutAvail = root.querySelector('[data-sp-about-avail]');
+    els.aboutAvailText = root.querySelector('[data-sp-about-avail-text]');
+    els.aboutDownload = root.querySelector('[data-sp-about-download]');
+    els.aboutNewsList = root.querySelector('[data-sp-about-news-list]');
+    els.aboutUpdateNote = root.querySelector('[data-sp-about-update-note]');
+    els.autobakState = root.querySelector('[data-sp-autobak-state]');
+    els.autobakEvery = root.querySelector('[data-sp-autobak-every]');
+    els.autobakNow = root.querySelector('[data-sp-autobak-now]');
+    els.autobakNote = root.querySelector('[data-sp-autobak-note]');
     els.plNewRow = root.querySelector('[data-sp-pl-new-row]');
     els.plNewName = root.querySelector('[data-sp-pl-new-name]');
     els.plList = root.querySelector('[data-sp-pl-list]');
@@ -4019,8 +5688,9 @@
         e.preventDefault(); e.stopPropagation();
         dragDepth = 0;
         musicTab.classList.remove('sp-drag');
-        var files = (e.dataTransfer && e.dataTransfer.files) ? Array.prototype.slice.call(e.dataTransfer.files) : [];
-        if (files.length) importMediaFiles(files);
+        collectDropEntries(e.dataTransfer).then(function (files) {
+          if (files.length) importMediaFiles(files);
+        });
       });
     }
 
@@ -4107,6 +5777,7 @@
     ensureFxLayer();
     ensureShell();
     ensureObserver();
+    syncLyricsUi();
     ensureNowPlaying();
     tagLayout();
     refreshAutoTheme();
@@ -4192,9 +5863,33 @@
       normalizeArtistName: normalizeArtistName,
       fmtRemaining: fmtRemaining,
       classifyLabel: classifyLabel,
+      classifyHref: classifyHref,
       isAdBarAttr: isAdBarAttr,
       fmtAdHits: fmtAdHits,
-      cleanPresetName: cleanPresetName
+      cleanPresetName: cleanPresetName,
+      /* v1.5 */
+      normalizeSearchResults: normalizeSearchResults,
+      buildM3U: buildM3U,
+      parseM3U: parseM3U,
+      matchM3U: matchM3U,
+      normalizeAutoBackup: normalizeAutoBackup,
+      autoBackupDue: autoBackupDue,
+      autoBackupFilename: autoBackupFilename,
+      rotateBackupNames: rotateBackupNames,
+      compareVersions: compareVersions,
+      normalizeRelease: normalizeRelease,
+      spotifyVersionLabel: spotifyVersionLabel,
+      cleanPartsList: function () { return CLEAN_PARTS.slice(); },
+      autoBackupDays: function () { return AUTO_BACKUP_DAYS.slice(); },
+      news: function () { return NEWS.map(function (n) { return n.slice(); }); },
+      /* v1.5 (finitions) : anti-pause Discord */
+      spotifyPlayState: spotifyPlayState,
+      parseClock: parseClock,
+      /* v1.5 : paroles */
+      cleanLyricsText: cleanLyricsText,
+      parseLrc: parseLrc,
+      lyricsLineAt: lyricsLineAt,
+      lyricsTrackKey: lyricsTrackKey
     };
   } catch (e) { }
 
@@ -4207,6 +5902,7 @@
   function init() {
     ensureCss();
     ensureFxLayer();
+    loadLyricsOnline();
     hookHistory();
     ensureShell();
     ensureObserver();
@@ -4214,11 +5910,20 @@
     syncPanel();
     if (state.cleanHome) scheduleFilter();
     startAdGuard();
+    startDiscordKeep();
 
     // Filet de sécurité : vérifie l'état de l'interface régulièrement (coût négligeable).
     setInterval(function () {
-      if (!document.hidden) ensureAll();
+      if (!document.hidden) { ensureAll(); if (els.mp && !els.mp.hidden) syncMpDock(); }
     }, 2000);
+
+    // v1.5 : prise de contact avec le serveur local au démarrage (file d'attente en cours, sauvegarde auto due).
+    setTimeout(function () {
+      try { if (launcherCfg.mediaPort && !mediaUi.online && !mediaUi.checking) refreshMedia(false); } catch (e) { }
+    }, 2200);
+    // v1.5 : vérification silencieuse des mises à jour GitHub (bannière « Mettre à jour »), puis toutes les 10 min (re-vérifie toutes les 6 h).
+    setTimeout(function () { try { maybeAutoUpdateCheck(); } catch (e) { } }, 5200);
+    setInterval(function () { if (!document.hidden) { try { maybeAutoUpdateCheck(); } catch (e) { } } }, 600000);
 
     function syncPageHidden() {
       if (document.documentElement) document.documentElement.classList.toggle('sp-page-hidden', !!document.hidden);
@@ -4275,7 +5980,53 @@
         toggleLocal: togglePlayLocal,
         stopLocal: stopLocal,
         skipLocal: skipLocal,
-        getAudio: function () { return mediaAudio; }
+        getAudio: function () { return mediaAudio; },
+        /* v1.5 : recherche, file d'attente, M3U, sauvegarde auto, entretien, mises à jour */
+        searchYoutube: searchYoutube,
+        pickSearchResult: pickSearchResult,
+        enqueueDownload: enqueueDownload,
+        getJobs: function () { return mediaUi.queue.slice(); },
+        pollQueue: pollQueue,
+        cancelJob: cancelMediaJob,
+        exportPlaylistM3U: exportPlaylistM3U,
+        importM3UFile: importM3UFile,
+        playlistM3U: function (id) { var p = playlistById(id); return p ? buildM3U(p, mediaUi.tracks) : ''; },
+        getAutoBackup: function () { return autoBak; },
+        saveAutoBackupNow: manualBackupNow,
+        checkAutoBackup: checkAutoBackup,
+        checkUpdates: checkPortableUpdate,
+        getRelease: function () { return toolUi.release; },
+        refreshCacheSize: refreshCacheSize,
+        askClearCache: askClearCache,
+        clearCacheNow: confirmClearCache,
+        openFolder: openFolder,
+        updateYtdlp: updateYtdlp,
+        getToolUi: function () { return toolUi; },
+        isRepairDismissed: function () { return repairDismissed; },
+        /* Anti-pause Discord */
+        getDiscordKeep: function () {
+          return { enabled: discordKeep.enabled, playing: discordKeep.playing, rescues: discordKeep.rescues, lastRescueAt: discordKeep.lastRescueAt, voiceCache: discordKeep.voiceCache, pending: !!discordKeep.pending };
+        },
+        setDiscordKeep: function (v) { discordKeep.enabled = !!v; saveDiscordKeep(); syncDiscordKeepUi(); },
+        setDiscordVoiceForTest: function (v) { discordKeep.voiceOverride = (v === null || v === undefined) ? null : !!v; },
+        setDiscordNearEndForTest: function (v) { discordKeep.nearEndOverride = (v === null || v === undefined) ? null : !!v; },
+        tickDiscordKeep: function () { try { discordKeepTick(); } catch (e) { } },
+        syncMpDock: function () { try { syncMpDock(); } catch (e) { } },
+        /* Paroles */
+        openLyrics: openLyrics,
+        closeLyrics: closeLyrics,
+        toggleLyrics: toggleLyrics,
+        reloadLyrics: function () { loadLyrics(true); },
+        tickLyrics: function () { try { lyricsTick(); } catch (e) { } },
+        setLyricsOnline: setLyricsOnline,
+        getLyrics: function () {
+          return {
+            open: lyrics.open, status: lyrics.status, loading: lyrics.loading, found: lyrics.found, reason: lyrics.reason,
+            source: lyrics.source, cached: lyrics.cached, synced: lyrics.synced, instrumental: lyrics.instrumental,
+            active: lyrics.active, lines: lyrics.lines.slice(), track: lyrics.track, online: lyrics.online,
+            note: lyrics.note, error: lyrics.error, key: lyrics.key, position: lyricsPosition()
+          };
+        }
       };
     } catch (e) { }
   }

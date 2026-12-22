@@ -1,5 +1,61 @@
 # Journal des modifications - Spotify Portable
 
+## Version 1.5.0 - 22 décembre 2026 (Studio)
+
+### Paroles, barre « Ma musique » plate, anti-pause Discord et mises à jour GitHub
+- **Paroles** : panneau latéral `#sp-lyrics` (verre, à droite) ouvert par le bouton flottant « Paroles »
+  (à gauche de « Personnaliser »), le bouton « Paroles » de la barre « Ma musique » ou « Afficher les
+  paroles » dans l'onglet Outils. Aucun nouveau raccourci clavier ; le bouton « Paroles » natif de
+  Spotify reste disponible.
+  - Sources dans l'ordre : **fichier importé** (`Data\LocalMusic\lyrics\<id>.lrc`, import `.lrc`/`.txt`
+    depuis le panneau pour un morceau local), **tags du fichier** (ID3 `USLT`/`ULT`, MP4 `©lyr`,
+    FLAC `LYRICS`/`UNSYNCEDLYRICS`), puis **LRCLIB** (cache `Data\Lyrics\cache.json` : 30 jours si
+    trouvé, 24 h si introuvable, 500 entrées maximum).
+  - Serveur local : `GET /lyrics` (`?track=ID` pour la bibliothèque locale, ou
+    `title=&artist=&duration=&online=0|1&refresh=1` pour Spotify) et `POST /lyrics/{id}` (`{text}`,
+    200 Ko max), protégés par le jeton ; réponse `{ok, found, source: fichier|tags|lrclib, cached,
+    reason, instrumental, title, artist, album, duration, syncedLyrics, plainLyrics}` ;
+    `online=0` -> `reason: "offline_disabled"` ; supprimer un morceau efface ses paroles locales.
+  - Client : analyse LRC (`parseLrc`, `lyricsLineAt`, `cleanLyricsText`), ligne active surlignée
+    toutes les 500 ms (position du lecteur local ou de Spotify), défilement automatique, clic sur une
+    ligne synchronisée = déplacement de la lecture (lecteur local), option « Rechercher les paroles en
+    ligne (LRCLIB) » dans Outils activée par défaut (`sp_portable_lyrics_online_v1`).
+- **Barre « Ma musique » repensée** : pendant la lecture locale, elle remplace la barre Spotify à
+  l'identique (même position, même arrondi, y compris sur la page Recherche) ; fond uni translucide,
+  aucun dégradé ni lueur, bouton lecture plein accent, contrôles au centre (aléatoire, précédent,
+  lecture/pause, suivant, répétition), volume et fermeture à droite, bouton Paroles.
+- **Anti-pause Discord** : bloc « Appels Discord » dans Outils ; détection d'une pause non volontaire
+  (aucun clic/touche récent, lecture > 5 s, pas en fin de morceau) pendant qu'un vocal Discord utilise le
+  micro (registre Windows, route locale `GET /discord-voice`), reprise automatique après 0,65 s,
+  compteur de reprises ; une pause volontaire reste respectée.
+- **Bannière « Mettre à jour »** : vérification silencieuse de la dernière release GitHub au démarrage
+  (~5 s) puis toutes les 10 min (réelle toutes les 6 h) ; bannière visible dans tous les onglets dès
+  qu'une version plus récente existe, avec le bouton « Mettre à jour ».
+- **Auto-réparation de `xpui.spa`** : nouvelle référence livrée `App\Apps\xpui.portable.spa` ; si une
+  mise à jour Spotify remplace `xpui.spa`, le lanceur restaure la référence, garde l'ancien fichier en
+  `xpui.replaced.bak`, journalise l'opération et affiche une bannière d'alerte.
+- **Annulation sûre** : annuler un téléchargement (avant ou pendant) retire la tâche côté serveur et
+  supprime les fichiers temporaires ; aucun morceau fantôme.
+- **Ma musique** : recherche YouTube avec choix parmi 5 résultats (titre, durée, vignette), file
+  d'attente de plusieurs téléchargements avec annulation individuelle, import par dossier (tags MP3 /
+  M4A / FLAC + pochettes, fichiers non audio ignorés), playlists M3U (export / import).
+- **Outils** : « Entretien » (taille du cache, « Vider le cache » avec confirmation, « Ouvrir le
+  dossier »), « Mettre à jour yt-dlp » (GitHub, ancienne version dans `Bin\yt-dlp.previous.exe`),
+  « À propos » (versions, Nouveautés, vérification des mises à jour).
+- **Sauvegarde automatique** (Préréglages) : chaque semaine / jour / mois ou désactivée, bouton
+  « Sauvegarder maintenant », rotation des 12 dernières copies automatiques dans `Data\Backups`.
+- **Accueil épuré plus fin** : 7 catégories séparées (publicités, clips, concerts, merch, podcasts,
+  onboarding, liens légaux), migration douce des anciens réglages.
+- **Lanceur / serveur local** : version 1.5.0.0 (`AssemblyInfo.cs`), serveur 1.5 ; `App\` compte
+  109 fichiers (dont `Apps\xpui.portable.spa`).
+- **Documentation et tests** : README, LISEZMOI, CHANGELOG, `Outils\Tests\live\README.md`, fixtures
+  audio (`fixtures\Album`, `fixtures\Lyrics`) ; 317 tests unitaires (`test-core.js`), 589 tests live
+  (218 non-régression v1.2 + 80 v1.3 + 66 anti-pub v1.4 + 225 v1.5) ; CI GitHub Actions
+  (`.github/workflows/ci.yml`).
+- Vérifications : `test-core.js` 317/317, `test-live-v15.py` 225/225, `test-live-v14.py` 66/66,
+  `test-live-v13.py` 80/80, `test-live-v12.py` 218/218 ; paquet ZIP extrait : auto-réparation,
+  bannière, serveur 1.5 et paroles vérifiés ; archives SPA assainies (`mediaPort: 0`, jeton vide).
+
 ## Version 1.4.0 - 21 décembre 2026 (Studio)
 
 ### Paquet Spotify complet et anti-publicités renforcé

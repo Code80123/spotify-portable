@@ -1,10 +1,10 @@
-SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.4)
+SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5)
 ======================================================
 
 1) LANCER
    Double-clique sur « Spotify Portable.exe ».
    Rien n'est installé : tout reste dans ce dossier (tu peux le déplacer ou le copier).
-   Le paquet est complet : il embarque tous les fichiers de Spotify (App\ : 108 fichiers) et
+   Le paquet est complet : il embarque tous les fichiers de Spotify (App\ : 109 fichiers) et
    ses dépendances (Bin\), donc aucune installation de Spotify n'est nécessaire sur le PC.
    Aucun compte n'est demandé : un simple pseudo suffit. Si une session Spotify existe déjà
    sur ce PC, elle est reprise automatiquement au premier lancement (connexion à un vrai
@@ -15,6 +15,7 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.4)
 
 2) PERSONNALISER — LE STUDIO (dans l'application)
    Clique sur le bouton flottant « Personnaliser » en bas à droite (pastille aux réglages).
+   À sa gauche, le bouton flottant « Paroles » ouvre le panneau des paroles (voir section 3).
    L'accueil Spotify reste natif : aucun bandeau n'est injecté sur la page d'accueil.
    Le panneau est en verre dépoli, et les panneaux Spotify (bibliothèque, accueil, colonne de
    droite, barre de lecture, menus) sont translucides en permanence pour laisser voir le fond.
@@ -33,19 +34,32 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.4)
    - EFFETS : verre dépoli renforcé des panneaux (0 à 24 px en plus du flou de base), lueur
      d'accent, relief 3D (inclinaison de l'aperçu au pointeur), thème selon l'heure (Océan de
      7 h à 19 h, Nuit sinon), mode Zen (bouton œil dans l'en-tête du panneau ou Ctrl+Alt+Z),
-     accueil épuré + ses 4 sous-options (pubs/promos, podcasts et livres audio, onboarding,
-     liens légaux), masquer les Canvas, mode compact, animations réduites, et le bloc
-     « Publicités » (anti-pub permanent, voir ci-dessous).
+     accueil épuré + ses 7 sous-options (publicités/offres Premium, clips vidéo, concerts,
+     merchandise, podcasts et livres audio, onboarding, liens légaux), masquer les Canvas, mode
+     compact, animations réduites, et le bloc « Publicités » (anti-pub permanent, voir ci-dessous).
      Les animations réduites coupent fonds animés, relief 3D et transitions.
      « Thème des profils d'artistes » (activé par défaut) adapte automatiquement l'accent et les
      panneaux au profil d'artiste visité (Werenoi : jaune/or et trident doré sur son bandeau ;
      les autres artistes ont une palette déterministe tirée de leur nom).
    - OUTILS : minuteur de sommeil (15/30/45/60/90/120 min ou Arrêter ; pastille flottante
-     « Pause dans … » près du bouton Personnaliser et rappel dans l'en-tête du panneau, mise en
+     « Pause dans … » près des boutons flottants et rappel dans l'en-tête du panneau, mise en
      pause automatique, conservé au redémarrage). « Fondu de fin » (activé par défaut) baisse
      progressivement le volume du lecteur local pendant les 20 dernières secondes avant la pause.
+     « Appels Discord » : « Continuer la lecture pendant les appels vocaux Discord » (activé par
+     défaut) relance automatiquement Spotify s'il est mis en pause pendant qu'un vocal Discord
+     utilise le micro (compteur de reprises). Une pause volontaire au clic reste respectée.
+     « Paroles » : bouton « Afficher les paroles » et option « Rechercher les paroles en ligne
+     (LRCLIB) » (activée par défaut ; voir section 3 et le paragraphe Paroles ci-dessous).
+     « Récap de l'année » : boutons Wrapped et Top Titres.
+     « Entretien » : « Vider le cache » (avec confirmation ; caches web et graphiques uniquement,
+     sans toucher aux réglages, préréglages, à la session ni à Data\LocalMusic) et « Ouvrir le
+     dossier » (dossier Spotify Portable dans l'Explorateur).
+     « À propos » : versions (lanceur, interface, serveur, Spotify), bouton « Nouveautés »,
+     « Vérifier les mises à jour » (GitHub) et bouton « Télécharger » si une version plus récente
+     existe.
      Raccourcis lecteur local : Ctrl+Alt+Espace (lecture/pause), Ctrl+Alt+←/→ (précédent/suivant).
-     Raccourcis Wrapped / Top Titres, rappel des raccourcis clavier, mémoire & compte.
+     Rappel des raccourcis clavier (5 seulement : Ctrl+Alt+Z, Ctrl+Alt+Espace, Ctrl+Alt+←/→,
+     Échap, Tab), mémoire & compte.
    - PRÉRÉGLAGES : jusqu'à 40 looks complets (thème, fond, accent, opacité, effets, options,
      accueil épuré détaillé), à appliquer, supprimer, exporter et importer en JSON.
      SAUVEGARDE COMPLÈTE : « Télécharger la sauvegarde » exporte en un seul fichier JSON les
@@ -64,20 +78,33 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.4)
    (« Bloquées » ou « Pub interceptée »), le patch SpotX et le nombre de pubs interceptées depuis
    le lancement. Au démarrage, le lanceur contrôle le patch et l'inscrit dans
    Data\logs\launcher.log (« Anti-pub : patch SpotX actif… »).
+   MISE À JOUR : au lancement puis toutes les 10 min, le portable vérifie la dernière version
+   publiée sur GitHub (vérification réelle toutes les 6 h). Dès qu'une version plus récente existe,
+   une bannière « Nouvelle version disponible : vX » apparaît en haut de tous les onglets avec le
+   bouton « Mettre à jour » (ouvre la page de la release).
+   AUTO-RÉPARATION : à chaque lancement, le lanceur contrôle l'intégrité de App\Apps\xpui.spa
+   (personnalisation, configuration, 18 fonds, patch anti-pub). Si une mise à jour de Spotify l'a
+   remplacé, il restaure la référence saine App\Apps\xpui.portable.spa, conserve l'ancien fichier en
+   xpui.replaced.bak, l'inscrit dans Data\logs\launcher.log et affiche une bannière d'alerte.
 
-3) MA MUSIQUE (bibliothèque locale, YouTube, playlists, lecteur)
+3) MA MUSIQUE (bibliothèque locale, YouTube, playlists, lecteur, paroles)
    Tout se passe dans l'onglet « Ma musique » du panneau (et dans le mini-lecteur en bas de l'écran).
-   - AJOUTER PAR URL OU PAR NOM : colle un lien YouTube (ou YouTube Music, SoundCloud, Vimeo,
-     DailyMotion, Twitch, Bandcamp…) ou tape simplement le nom d'un titre (recherche du 1er résultat).
+   - AJOUTER PAR URL, PAR NOM OU PAR RECHERCHE : colle un lien YouTube (ou YouTube Music, SoundCloud,
+     Vimeo, DailyMotion, Twitch, Bandcamp…) ou tape simplement le nom d'un titre : jusqu'à 5 résultats
+     te sont proposés (titre, durée, vignette) et tu choisis celui à télécharger.
      Choisis le format : Audio M4A, MP3 192 kbps, MP3 320 kbps, ou Vidéo MP4 360p / 480p / 720p / 1080p.
      Coche « Tout télécharger si le lien est une playlist » pour une playlist entière.
      Champs facultatifs « Titre » et « Auteur » pour renommer le morceau dès le téléchargement.
      « Playlist cible » permet de l'ajouter directement à une playlist (la playlist sélectionnée est
-     proposée par défaut). Une barre de progression affiche l'étape et permet d'annuler.
-   - IMPORTER DES FICHIERS : MP3, M4A, MP4, M4V, WebM, OGG, OGA, Opus, WAV, FLAC, AAC, MOV
-     (500 Mo max par fichier, plusieurs fichiers à la suite). Le titre vient du nom du fichier,
-     puis se modifie sur chaque morceau. Tu peux aussi glisser-déposer tes fichiers directement
-     dans l'onglet « Ma musique ».
+     proposée par défaut). Plusieurs ajouts s'enchaînent dans une file d'attente : chaque
+     téléchargement attend son tour, affiche sa progression et peut être retiré ou annulé
+     individuellement (aucun fichier fantôme ne reste dans la bibliothèque).
+   - IMPORTER DES FICHIERS OU UN DOSSIER : MP3, M4A, MP4, M4V, WebM, OGG, OGA, Opus, WAV, FLAC, AAC,
+     MOV (500 Mo max par fichier, plusieurs fichiers à la suite). Le bouton « Importer un dossier »
+     importe aussi un dossier entier (sous-dossiers compris) : titre, artiste, album et pochette sont
+     lus dans les tags MP3 (ID3), M4A et FLAC, les fichiers non audio sont ignorés. Le titre se
+     modifie sur chaque morceau. Tu peux aussi glisser-déposer tes fichiers directement dans l'onglet
+     « Ma musique ».
    - TRI & STATS : la bibliothèque affiche le nombre de titres, la durée totale et la taille des
      fichiers ; un menu la trie par ajout récent/ancien, titre, artiste ou durée. « Tout lire » et
      « Aléatoire » lancent la bibliothèque (ou le résultat du filtre) dans l'ordre affiché.
@@ -86,20 +113,37 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.4)
      apportent automatiquement leur titre, leur auteur, leur durée et leur vignette.
    - PLAYLISTS : crée jusqu'à 60 playlists (500 titres max chacune), renomme-les, supprime-les,
      ajoute un morceau avec « + », retire-le, réordonne avec les flèches, lis ou lis en aléatoire.
-   - LECTEUR INTÉGRÉ : clique sur un morceau (ou « Lire » sur une playlist). Un mini-lecteur
-     apparaît au-dessus de la barre Spotify : lecture/pause, précédent/suivant, aléatoire,
-     répétition (file / titre), volume, barre de progression cliquable, arrêt. Il lance Spotify en
-     pause quand il démarre ; un clic sur Lecture/Pause de Spotify met le lecteur local en pause.
+     Exporte une playlist au format .m3u ou importe un fichier .m3u (les morceaux déjà présents dans
+     la bibliothèque sont reconnus automatiquement).
+   - LECTEUR INTÉGRÉ : clique sur un morceau (ou « Lire » sur une playlist). Quand le lecteur local
+     joue, sa barre remplace celle de Spotify en bas de la fenêtre (même emplacement, style plat sans
+     dégradé) : lecture/pause, précédent/suivant, aléatoire, répétition (file / titre), volume, barre
+     de progression cliquable, arrêt, et bouton « Paroles ». Il lance Spotify en pause quand il
+     démarre ; un clic sur Lecture/Pause de Spotify met le lecteur local en pause.
      Raccourcis : Ctrl+Alt+Espace (lecture/pause), Ctrl+Alt+←/→ (précédent/suivant).
      Les touches multimédia (casque/clavier) sont prises en charge quand le système le permet.
      Le Chromium de Spotify ne décode pas l'AAC/H.264 : les M4A/MP4 téléchargés ou importés sont
      donc convertis à la demande en cache MP3 (dans Data\LocalMusic\cache) pour la lecture, sans
      modifier le fichier d'origine.
+   - PAROLES : le bouton flottant « Paroles » (à côté de « Personnaliser »), le bouton « Paroles »
+     de la barre « Ma musique » ou « Afficher les paroles » (onglet Outils) ouvrent un panneau latéral
+     avec les paroles du morceau en cours (Spotify ou lecteur local). Sources dans l'ordre :
+     1) fichier importé pour un morceau local (bouton d'import du panneau, fichier .lrc ou .txt
+        enregistré dans Data\LocalMusic\lyrics\<id>.lrc) ;
+     2) paroles intégrées aux tags du fichier (ID3 USLT, MP4 ©lyr, FLAC LYRICS) ;
+     3) LRCLIB (https://lrclib.net) si l'option « Rechercher les paroles en ligne (LRCLIB) » de
+        l'onglet Outils est cochée (activée par défaut) ; les résultats sont mis en cache 30 jours
+        (24 h pour les morceaux introuvables) dans Data\Lyrics\cache.json.
+     Les paroles synchronisées (.lrc) surlignent la ligne active au fil de la lecture ; pour le
+     lecteur local, un clic sur une ligne déplace la lecture à cet instant. Le bouton « Paroles »
+     natif de Spotify reste disponible à côté. Sans connexion, décoche l'option en ligne : seules
+     les paroles locales (fichier ou tags) sont alors utilisées.
    - STOCKAGE : Data\LocalMusic\files (morceaux), covers (pochettes), cache (MP3 de lecture),
-     library.json (index). Les playlists et préférences du lecteur sont dans le stockage local
-     de Spotify (sp_portable_local_playlists_v1, sp_portable_local_player_v1).
-   - SANS RÉSEAU : l'import de fichiers et le lecteur fonctionnent hors ligne ; seuls les
-     téléchargements YouTube nécessitent Internet.
+     lyrics (paroles importées), library.json (index) ; Data\Lyrics (cache LRCLIB). Les playlists et
+     préférences du lecteur sont dans le stockage local de Spotify
+     (sp_portable_local_playlists_v1, sp_portable_local_player_v1).
+   - SANS RÉSEAU : l'import de fichiers, le lecteur et les paroles locales fonctionnent hors ligne ;
+     seuls les téléchargements YouTube et la recherche de paroles en ligne nécessitent Internet.
 
 4) RÉGLAGES DU LANCEUR (pseudo, thème, fond, mémoire, outils)
    Double-clique sur « Reglages Spotify Portable.cmd » (ou lance « Spotify Portable.exe --config »).
@@ -130,20 +174,25 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.4)
    Le script SpotX « checkVersion.js » (qui interrogeait un serveur tiers) est retiré de l'interface au lancement.
    - Le serveur « Ma musique » écoute uniquement sur 127.0.0.1 (loopback), avec un jeton aléatoire
      régénéré à chaque démarrage (config.js / Data\LocalMusic\server.json) ; il n'est pas accessible
-     depuis le réseau. Les seuls accès Internet sont ceux que tu demandes : téléchargement d'une
-     URL/Recherche YouTube via yt-dlp (et récupération des fonds lors de leur ajout au projet).
+     depuis le réseau. Les seuls accès Internet sont ceux que tu demandes ou ceux des mises à jour :
+     téléchargement d'une URL/Recherche YouTube via yt-dlp, recherche de paroles sur LRCLIB
+     (https://lrclib.net : titre, artiste et durée du morceau en cours, uniquement si l'option
+     « Rechercher les paroles en ligne » est cochée) et vérification de la dernière version GitHub
+     (Code80123/spotify-portable).
    - Session Spotify : Data\Roaming\Spotify\prefs (et Users\) contient la session (jeton de connexion).
      Ne partage pas ton dossier Data tel quel ; pour repartir d'une session vierge, utilise « --fresh ».
    - Journal du lanceur : Data\logs\launcher.log (rotation automatique au-delà de 256 Ko).
 
 8) DOSSIERS
-   App\               application Spotify complète (108 fichiers : Spotify.exe, DLL, ressources,
-                      76 langues, Apps\xpui.spa patché anti-pub + personnalisation, xpui.bak…)
+   App\               application Spotify complète (109 fichiers : Spotify.exe, DLL, ressources,
+                      76 langues, Apps\xpui.spa patché anti-pub + personnalisation, xpui.portable.spa
+                      (référence d'auto-réparation), xpui.bak…)
    Bin\               PortableHook.dll (redirection des données vers ce dossier),
                       yt-dlp.exe (téléchargement YouTube), ffmpeg.exe (MP3, assemblage MP4,
                       conversion de lecture) — voir Bin\LISEZMOI-Bin.txt
    Data\              profil, préférences, cache et portable.ini (réglages)
-                      Data\LocalMusic\ : bibliothèque « Ma musique »
+                      Data\LocalMusic\ : bibliothèque « Ma musique » (files, covers, cache, lyrics)
+                      Data\Lyrics\ : cache des paroles LRCLIB (cache.json)
    Personnalisation\  portable.css, portable.js et Fonds\ (les 18 photos intégrées)
    Outils\            Source\ (Launcher.cs, MediaServer.cs, AssemblyInfo.cs, PortableHook.c, icônes),
                       Tests\ (tests automatiques), Backups\ (sauvegardes),
@@ -164,6 +213,12 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.4)
    - Retour à la version précédente : remplace « Spotify Portable.exe » par une sauvegarde de
      Outils\Backups\, et au besoin App\Apps\xpui.spa par Outils\Backups\xpui.avant-portable.spa
      (Spotify fermé). Les données de Data\LocalMusic restent lisibles telles quelles.
+   - Paroles introuvables : vérifie la connexion et que l'option « Rechercher les paroles en ligne
+     (LRCLIB) » est cochée dans l'onglet Outils ; pour un morceau de « Ma musique », importe un
+     fichier .lrc ou .txt depuis le panneau Paroles (bouton en haut à droite). L'icône « Rechercher
+     à nouveau » relance la recherche. Le bouton « Paroles » natif de Spotify reste disponible.
+   - Bannière d'auto-réparation ou « Mettre à jour » : la réparation est automatique (détail dans
+     Data\logs\launcher.log) ; la mise à jour ouvre la page GitHub de la nouvelle version.
    - Tests automatiques (logique de l'interface, sans lancer Spotify) : Outils\Tests\Lancer les tests.cmd
    - Le dossier Data\Cache peut être vidé sans risque via « Vider le cache… » (Spotify fermé de préférence).
 

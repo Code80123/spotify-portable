@@ -12,6 +12,7 @@
 # Caches et divers
 __pycache__/
 *.pyc
+Outils/Tests/live/_out/
 *.log
 *.tmp
 *.bak

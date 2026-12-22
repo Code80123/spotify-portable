@@ -15,6 +15,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPA = os.path.join(ROOT, 'App', 'Apps', 'xpui.spa')
+REF_SPA = os.path.join(ROOT, 'App', 'Apps', 'xpui.portable.spa')
 PERSO = os.path.join(ROOT, 'Personnalisation')
 BACKUP_DIR = os.path.join(ROOT, 'Outils', 'Backups')
 
@@ -102,6 +103,10 @@ def main():
                     zi.external_attr = 0o600 << 16
                     zout.writestr(zi, data[n])
         os.replace(tmp, SPA)
+        # Référence d'auto-réparation : copie conforme de xpui.spa patché (utilisée si Spotify remplace xpui.spa).
+        ref_tmp = REF_SPA + '.new'
+        shutil.copyfile(SPA, ref_tmp)
+        os.replace(ref_tmp, REF_SPA)
     except PermissionError:
         try:
             os.remove(tmp)

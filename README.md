@@ -87,6 +87,9 @@ de session** (`Users/`, `prefs`, journaux). Les deux SPA sont livrés avec une c
   onboarding, liens légaux) avec migration douce des anciens réglages.
 - **Lanceur et serveur local** passés en version 1.5 (`App/` : 109 fichiers avec `xpui.portable.spa`,
   aucun nouveau raccourci clavier).
+- **Réglages retravaillés** : le panneau « Personnaliser » et la fenêtre de réglages du lanceur gardent
+  le verre dépoli mais en version sobre : sections en listes sans cartes imbriquées, un seul accent,
+  onglets soulignés, champs et boutons plats, liste déroulante sombre dans le lanceur.
 
 ## Nouveautés de la version 1.4
 

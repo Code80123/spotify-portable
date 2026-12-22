@@ -48,6 +48,10 @@
   onboarding, liens légaux), migration douce des anciens réglages.
 - **Lanceur / serveur local** : version 1.5.0.0 (`AssemblyInfo.cs`), serveur 1.5 ; `App\` compte
   109 fichiers (dont `Apps\xpui.portable.spa`).
+- **Réglages retravaillés** : le panneau « Personnaliser » (interface dans Spotify) et la fenêtre de
+  réglages du lanceur gardent le verre dépoli mais en version sobre : sections en listes sans cartes
+  imbriquées, un seul accent, onglets soulignés, champs et boutons plats, liste déroulante sombre
+  dans le lanceur.
 - **Documentation et tests** : README, LISEZMOI, CHANGELOG, `Outils\Tests\live\README.md`, fixtures
   audio (`fixtures\Album`, `fixtures\Lyrics`) ; 317 tests unitaires (`test-core.js`), 589 tests live
   (218 non-régression v1.2 + 80 v1.3 + 66 anti-pub v1.4 + 225 v1.5) ; CI GitHub Actions

@@ -17,8 +17,9 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5)
    Clique sur le bouton flottant « Personnaliser » en bas à droite (pastille aux réglages).
    À sa gauche, le bouton flottant « Paroles » ouvre le panneau des paroles (voir section 3).
    L'accueil Spotify reste natif : aucun bandeau n'est injecté sur la page d'accueil.
-   Le panneau est en verre dépoli, et les panneaux Spotify (bibliothèque, accueil, colonne de
-   droite, barre de lecture, menus) sont translucides en permanence pour laisser voir le fond.
+   Le panneau est en verre dépoli sobre (sections en listes, un seul accent, onglets soulignés), et
+   les panneaux Spotify (bibliothèque, accueil, colonne de droite, barre de lecture, menus) sont
+   translucides en permanence pour laisser voir le fond.
    Le panneau est organisé en 6 onglets (flèches du clavier, Début/Fin, Échap pour fermer) :
    - APPARENCE : scène 3D d'aperçu (s'incline au pointeur), pseudo, 8 thèmes (Soir, Nuit, Aurore,
      Océan, Forêt, Ambre, Mono, Noir), 8 palettes d'accent + couleur personnalisée, opacité des
@@ -147,6 +148,7 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5)
 
 4) RÉGLAGES DU LANCEUR (pseudo, thème, fond, mémoire, outils)
    Double-clique sur « Reglages Spotify Portable.cmd » (ou lance « Spotify Portable.exe --config »).
+   Fenêtre sobre : champs, listes et liste déroulante sombre, un seul accent.
    - Mode économie de mémoire : moins de RAM, sans toucher au son.
    - Thème, fond (les 24 fonds + « Mon image »), opacité, accent, pseudo, accueil épuré,
      animations réduites.

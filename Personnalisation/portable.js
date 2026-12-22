@@ -1982,7 +1982,7 @@
               '<div class="sp-stage-card" data-sp-stage-card>' +
                 '<div class="sp-stage-bg" data-sp-stage-bg></div>' +
                 '<div class="sp-stage-shade"></div>' +
-                '<div class="sp-stage-top"><span class="sp-stage-brand"><i></i>SPOTIFY PORTABLE</span><span class="sp-stage-pill">Aperçu live</span></div>' +
+                '<div class="sp-stage-top"><span class="sp-stage-brand"><i></i>SPOTIFY PORTABLE</span><span class="sp-stage-pill">Aperçu</span></div>' +
                 '<div class="sp-stage-ui">' +
                   '<div class="sp-stage-title" data-sp-stage-title>Bonsoir, Alex</div>' +
                   '<div class="sp-stage-sub" data-sp-stage-sub>Soir · Montagne</div>' +
@@ -1991,9 +1991,6 @@
                 '<div class="sp-stage-sheen"></div>' +
               '</div>' +
               '<span class="sp-stage-float sp-stage-f1" data-sp-stage-swatch></span>' +
-              '<span class="sp-stage-float sp-stage-f2"></span>' +
-              '<span class="sp-stage-float sp-stage-f3"></span>' +
-              '<div class="sp-stage-floor"></div>' +
             '</div>' +
             '<div class="sp-block">' +
               '<div class="sp-label">Ton pseudo</div>' +
@@ -2003,7 +2000,7 @@
               '</div>' +
             '</div>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Thème</div><span class="sp-count">8 palettes</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Thème</div></div>' +
               '<div class="sp-themes" data-sp-themes></div>' +
               '<div class="sp-hint" data-sp-auto-hint></div>' +
             '</div>' +
@@ -2039,7 +2036,7 @@
               '<div class="sp-hint" data-sp-rotate-hint></div>' +
             '</div>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Réglages du fond</div><span class="sp-count">Photo &amp; animés</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Réglages du fond</div></div>' +
               '<div class="sp-slider">' +
                 '<div class="sp-slider-top"><span class="sp-slider-name">Voile sombre</span><span class="sp-range-val" data-sp-walldim-val>12 %</span></div>' +
                 '<input type="range" class="sp-range" data-sp-walldim min="0" max="70" step="1" aria-label="Voile sombre sur le fond">' +
@@ -2054,11 +2051,11 @@
               '<div class="sp-walls" data-sp-walls-photo></div>' +
             '</div>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Fonds animés</div><span class="sp-count">CSS · sans image</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Fonds animés</div></div>' +
               '<div class="sp-walls" data-sp-walls-anim></div>' +
             '</div>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Ton image</div><span class="sp-count">JPG, PNG, WebP</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Ton image</div></div>' +
               '<div class="sp-custom-row">' +
                 '<div data-sp-walls-custom></div>' +
                 '<div class="sp-custom-copy">' +
@@ -2073,7 +2070,7 @@
           /* -------------------------------- EFFETS ------------------------------- */
           '<section class="sp-tabpanel" id="sp-tab-fx" data-sp-tabpanel="fx" role="tabpanel" aria-labelledby="sp-tab-btn-fx" hidden>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Verre &amp; lumière</div><span class="sp-count">Temps réel</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Verre &amp; lumière</div></div>' +
               '<div class="sp-slider">' +
                 '<div class="sp-slider-top"><span class="sp-slider-name">Verre dépoli des panneaux</span><span class="sp-range-val" data-sp-glass-val>0 px</span></div>' +
                 '<input type="range" class="sp-range" data-sp-glass min="0" max="24" step="1" aria-label="Verre dépoli des panneaux">' +
@@ -2081,11 +2078,11 @@
               '<div class="sp-hint">Renforce le flou du fond d\u2019écran derrière les panneaux (0 = flou de base).</div>' +
             '</div>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Relief &amp; mouvements</div><span class="sp-count">3D</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Relief &amp; mouvements</div></div>' +
               '<div class="sp-toggles" data-sp-fx-toggles></div>' +
             '</div>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Options</div><span class="sp-count">Confort</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Options</div></div>' +
               '<div class="sp-toggles" data-sp-toggles></div>' +
               '<div class="sp-subtoggles" data-sp-subtoggles></div>' +
             '</div>' +
@@ -2154,7 +2151,7 @@
               '<div class="sp-hint" data-sp-memory-hint></div>' +
             '</div>' +
             '<div class="sp-block" data-sp-about>' +
-              '<div class="sp-block-head"><div class="sp-label">À propos</div><span class="sp-count">Spotify Portable Studio</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">À propos</div></div>' +
               '<div class="sp-about-grid">' +
                 '<span>Lanceur</span><b data-sp-about-launcher>—</b>' +
                 '<span>Interface</span><b data-sp-about-ui>v' + VERSION + '</b>' +
@@ -2177,7 +2174,7 @@
           /* ------------------------------ PRÉRÉGLAGES ----------------------------- */
           '<section class="sp-tabpanel" id="sp-tab-presets" data-sp-tabpanel="presets" role="tabpanel" aria-labelledby="sp-tab-btn-presets" hidden>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Mes préréglages</div><span class="sp-count">Stockés sur ce PC</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Mes préréglages</div></div>' +
               '<div class="sp-field-row">' +
                 '<select class="sp-select" data-sp-preset-select aria-label="Préréglages enregistrés"></select>' +
                 '<button type="button" class="sp-mini-btn" data-sp-preset-apply>Appliquer</button>' +
@@ -2200,7 +2197,7 @@
               '<div class="sp-hint" data-sp-preset-note>Les préréglages enregistrent thème, fond, accent, opacité, effets et options (pas le pseudo).</div>' +
             '</div>' +
             '<div class="sp-block">' +
-              '<div class="sp-block-head"><div class="sp-label">Sauvegarde complète</div><span class="sp-count">Réglages + playlists</span></div>' +
+              '<div class="sp-block-head"><div class="sp-label">Sauvegarde complète</div></div>' +
               '<div class="sp-field-row">' +
                 '<button type="button" class="sp-mini-btn sp-mini-grow" data-sp-backup-download>Télécharger la sauvegarde</button>' +
                 '<button type="button" class="sp-mini-btn sp-mini-ghost sp-mini-grow" data-sp-backup-pick>Restaurer un fichier…</button>' +
@@ -2289,7 +2286,7 @@
         '</div>' +
         '<footer class="sp-foot">' +
           '<button type="button" class="sp-btn sp-btn-ghost sp-foot-btn" data-sp-reset>Réinitialiser</button>' +
-          '<div class="sp-foot-note">Appliqué en direct<br>et gardé pour les prochains lancements</div>' +
+          '<div class="sp-foot-note">Appliqué en direct et conservé au prochain lancement</div>' +
         '</footer>' +
       '</aside>';
 

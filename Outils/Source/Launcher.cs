@@ -879,36 +879,40 @@ namespace SpotifyPortable
     internal class AccentButton : Button
     {
         public Color Accent = Color.FromArgb(30, 215, 96);
-        public int Radius = 16;
+        public int Radius = 10;
         public bool Ghost = false;
         private bool hover = false;
+        private bool down = false;
         public AccentButton()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
-            Font = new Font("Segoe UI Semibold", 11f, FontStyle.Bold);
+            Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
             Cursor = Cursors.Hand;
             BackColor = Color.Transparent;
             MouseEnter += delegate { hover = true; Invalidate(); };
-            MouseLeave += delegate { hover = false; Invalidate(); };
+            MouseLeave += delegate { hover = false; down = false; Invalidate(); };
+            MouseDown += delegate { down = true; Invalidate(); };
+            MouseUp += delegate { down = false; Invalidate(); };
         }
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             e.Graphics.Clear(Parent != null ? Parent.BackColor : Theme.Bg);
-            Rectangle r = new Rectangle(1, 1, Width - 3, Height - 3);
+            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
             using (GraphicsPath p = Theme.Round(r, Radius))
             {
                 if (Ghost)
                 {
-                    if (hover) { using (SolidBrush hb = new SolidBrush(Theme.Alpha(Accent, 26))) e.Graphics.FillPath(hb, p); }
-                    using (Pen pen = new Pen(hover ? Accent : Theme.Border, 1.3f)) e.Graphics.DrawPath(pen, p);
-                    TextRenderer.DrawText(e.Graphics, Text, Font, r, hover ? Accent : Theme.Sub, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    Color fill = down ? Color.FromArgb(46, 48, 56) : hover ? Color.FromArgb(38, 40, 47) : Color.FromArgb(28, 30, 35);
+                    using (SolidBrush b = new SolidBrush(fill)) e.Graphics.FillPath(b, p);
+                    using (Pen pen = new Pen(hover ? Color.FromArgb(62, 65, 76) : Theme.Border, 1f)) e.Graphics.DrawPath(pen, p);
+                    TextRenderer.DrawText(e.Graphics, Text, Font, r, hover ? Theme.Text : Color.FromArgb(226, 228, 234), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 }
                 else
                 {
-                    Color c = hover ? Theme.Lighten(Accent, 0.12f) : Accent;
+                    Color c = down ? Theme.Darken(Accent, 0.12f) : hover ? Theme.Lighten(Accent, 0.08f) : Accent;
                     using (SolidBrush b = new SolidBrush(c)) e.Graphics.FillPath(b, p);
                     Color tc = (Accent.R * 299 + Accent.G * 587 + Accent.B * 114) > 150000 ? Color.FromArgb(10, 12, 14) : Color.White;
                     TextRenderer.DrawText(e.Graphics, Text, Font, r, tc, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
@@ -926,24 +930,23 @@ namespace SpotifyPortable
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0; Cursor = Cursors.Hand; BackColor = Color.Transparent;
-            Size = new Size(40, 40);
+            Size = new Size(32, 32);
             MouseEnter += delegate { hover = true; Invalidate(); };
             MouseLeave += delegate { hover = false; Invalidate(); };
         }
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            e.Graphics.Clear(Parent != null ? Parent.BackColor : Theme.Panel);
-            Rectangle r = new Rectangle(4, 4, Width - 9, Height - 9);
+            e.Graphics.Clear(Parent != null ? Parent.BackColor : Theme.Bg);
             if (Selected)
             {
-                using (Pen p = new Pen(Theme.Lighten(Swatch, 0.25f), 2.4f)) e.Graphics.DrawEllipse(p, 1.5f, 1.5f, Width - 4f, Height - 4f);
+                using (Pen p = new Pen(Color.FromArgb(236, 238, 242), 1.8f)) e.Graphics.DrawEllipse(p, 1.6f, 1.6f, Width - 4.2f, Height - 4.2f);
             }
-            using (SolidBrush b = new SolidBrush(Swatch)) e.Graphics.FillEllipse(b, r);
-            if (hover && !Selected)
+            else if (hover)
             {
-                using (Pen p = new Pen(Theme.Alpha(Color.White, 90), 1.5f)) e.Graphics.DrawEllipse(p, 2.5f, 2.5f, Width - 6f, Height - 6f);
+                using (Pen p = new Pen(Color.FromArgb(100, 255, 255, 255), 1.4f)) e.Graphics.DrawEllipse(p, 1.6f, 1.6f, Width - 4.2f, Height - 4.2f);
             }
+            using (SolidBrush b = new SolidBrush(Swatch)) e.Graphics.FillEllipse(b, 5f, 5f, Width - 11f, Height - 11f);
         }
     }
 
@@ -960,19 +963,170 @@ namespace SpotifyPortable
         public ToggleSwitch()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
-            Size = new Size(46, 26); Cursor = Cursors.Hand; BackColor = Color.Transparent;
+            Size = new Size(38, 20); Cursor = Cursors.Hand; BackColor = Color.Transparent;
             Click += delegate { Checked = !Checked; if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty); };
         }
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             e.Graphics.Clear(Parent != null ? Parent.BackColor : Theme.Panel);
-            Rectangle r = new Rectangle(1, 1, Width - 3, Height - 3);
-            using (GraphicsPath p = Theme.Round(r, (Height - 2) / 2))
-            using (SolidBrush b = new SolidBrush(isChecked ? Accent : Color.FromArgb(58, 63, 75))) e.Graphics.FillPath(b, p);
-            int d = Height - 8;
-            int x = isChecked ? Width - d - 4 : 4;
-            using (SolidBrush kb = new SolidBrush(Color.White)) e.Graphics.FillEllipse(kb, x, 4, d, d);
+            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (GraphicsPath p = Theme.Round(r, (Height - 1) / 2))
+            using (SolidBrush b = new SolidBrush(isChecked ? Accent : Color.FromArgb(58, 62, 73))) e.Graphics.FillPath(b, p);
+            int d = Height - 6;
+            int x = isChecked ? Width - d - 3 : 3;
+            using (SolidBrush kb = new SolidBrush(Color.White)) e.Graphics.FillEllipse(kb, x, 3, d, d);
+        }
+    }
+
+    internal class DarkMenuColors : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground { get { return Theme.Panel; } }
+        public override Color ImageMarginGradientBegin { get { return Theme.Panel; } }
+        public override Color ImageMarginGradientMiddle { get { return Theme.Panel; } }
+        public override Color ImageMarginGradientEnd { get { return Theme.Panel; } }
+        public override Color MenuBorder { get { return Theme.Border; } }
+        public override Color MenuItemBorder { get { return Color.FromArgb(60, 63, 74); } }
+        public override Color MenuItemSelected { get { return Color.FromArgb(42, 45, 54); } }
+        public override Color MenuItemSelectedGradientBegin { get { return Color.FromArgb(42, 45, 54); } }
+        public override Color MenuItemSelectedGradientEnd { get { return Color.FromArgb(42, 45, 54); } }
+        public override Color CheckBackground { get { return Theme.Panel; } }
+        public override Color CheckSelectedBackground { get { return Color.FromArgb(42, 45, 54); } }
+        public override Color CheckPressedBackground { get { return Color.FromArgb(42, 45, 54); } }
+    }
+
+    internal class DarkMenuRenderer : ToolStripProfessionalRenderer
+    {
+        public Color AccentColor = Color.FromArgb(30, 215, 96);
+        public DarkMenuRenderer() : base(new DarkMenuColors()) { RoundedEdges = false; }
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            bool sel = e.Item.Selected || e.Item.Pressed;
+            using (SolidBrush b = new SolidBrush(sel ? Color.FromArgb(42, 45, 54) : Theme.Panel))
+                e.Graphics.FillRectangle(b, new Rectangle(0, 0, e.Item.Width, e.Item.Height));
+        }
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            Rectangle r = e.ImageRectangle;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (Pen p = new Pen(AccentColor, 1.8f))
+            {
+                p.StartCap = LineCap.Round; p.EndCap = LineCap.Round;
+                int cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+                e.Graphics.DrawLines(p, new Point[] { new Point(cx - 4, cy), new Point(cx - 1, cy + 3), new Point(cx + 4, cy - 3) });
+            }
+        }
+    }
+
+    /* Liste déroulante sombre et plate, cohérente avec les champs du panneau. */
+    internal class FlatSelect : Control
+    {
+        private readonly List<string> items = new List<string>();
+        private int selectedIndex = -1;
+        private bool hover = false;
+        private ContextMenuStrip menu;
+        public Color AccentColor = Color.FromArgb(30, 215, 96);
+        public event EventHandler SelectedIndexChanged;
+
+        public FlatSelect()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            BackColor = Theme.Bg;
+            Font = new Font("Segoe UI", 9.5f);
+            Cursor = Cursors.Hand;
+            TabStop = true;
+            Size = new Size(200, 32);
+            MouseEnter += delegate { hover = true; Invalidate(); };
+            MouseLeave += delegate { hover = false; Invalidate(); };
+            MouseDown += delegate { Focus(); OpenMenu(); };
+            KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Down || e.KeyCode == Keys.Right)
+                {
+                    e.Handled = true;
+                    if (e.Alt) OpenMenu(); else Step(1);
+                }
+                else if (e.KeyCode == Keys.Up || e.KeyCode == Keys.Left) { e.Handled = true; Step(-1); }
+                else if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) { e.Handled = true; OpenMenu(); }
+            };
+            GotFocus += delegate { Invalidate(); };
+            LostFocus += delegate { Invalidate(); };
+        }
+
+        public List<string> Items { get { return items; } }
+        public int SelectedIndex
+        {
+            get { return selectedIndex; }
+            set
+            {
+                int v = value;
+                if (v < -1) v = -1;
+                if (v >= items.Count) v = items.Count - 1;
+                if (v != selectedIndex)
+                {
+                    selectedIndex = v;
+                    Invalidate();
+                    if (SelectedIndexChanged != null) SelectedIndexChanged(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        private void Step(int d)
+        {
+            if (items.Count == 0) return;
+            int n = selectedIndex + d;
+            if (n < 0) n = items.Count - 1;
+            if (n >= items.Count) n = 0;
+            SelectedIndex = n;
+        }
+
+        private void OpenMenu()
+        {
+            if (items.Count == 0) return;
+            if (menu != null) { try { menu.Close(); menu.Dispose(); } catch { } }
+            menu = new ContextMenuStrip();
+            menu.ShowImageMargin = false;
+            menu.ShowCheckMargin = true;
+            menu.Font = new Font("Segoe UI", 9.5f);
+            menu.BackColor = Theme.Panel;
+            menu.ForeColor = Theme.Text;
+            menu.Renderer = new DarkMenuRenderer { AccentColor = AccentColor };
+            menu.MinimumSize = new Size(Width, 0);
+            menu.MaximumSize = new Size(Width, 460);
+            for (int i = 0; i < items.Count; i++)
+            {
+                int idx = i;
+                ToolStripMenuItem mi = new ToolStripMenuItem(items[i]);
+                mi.ForeColor = Theme.Text;
+                mi.BackColor = Theme.Panel;
+                mi.Padding = new Padding(4, 4, 4, 4);
+                mi.Checked = (i == selectedIndex);
+                mi.Click += delegate { SelectedIndex = idx; };
+                menu.Items.Add(mi);
+            }
+            menu.Closed += delegate { Invalidate(); };
+            menu.Show(this, new Point(0, Height + 2));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (GraphicsPath p = Theme.Round(r, 8))
+            {
+                using (SolidBrush b = new SolidBrush(Theme.Panel)) e.Graphics.FillPath(b, p);
+                Color bc = Focused ? AccentColor : hover ? Color.FromArgb(62, 65, 76) : Theme.Border;
+                using (Pen pen = new Pen(bc, 1f)) e.Graphics.DrawPath(pen, p);
+            }
+            string txt = (selectedIndex >= 0 && selectedIndex < items.Count) ? items[selectedIndex] : "";
+            Rectangle tr = new Rectangle(12, 0, Width - 44, Height);
+            TextRenderer.DrawText(e.Graphics, txt, Font, tr, Color.FromArgb(232, 234, 238), TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            using (Pen cp = new Pen(Theme.Sub, 1.6f))
+            {
+                cp.StartCap = LineCap.Round; cp.EndCap = LineCap.Round;
+                int cx = Width - 22, cy = Height / 2 - 1;
+                e.Graphics.DrawLines(cp, new Point[] { new Point(cx - 4, cy - 2), new Point(cx, cy + 2), new Point(cx + 4, cy - 2) });
+            }
         }
     }
 
@@ -990,7 +1144,7 @@ namespace SpotifyPortable
         private bool reduceMotion, cleanHome, memoryMode, hideCanvas;
         private TextBox pseudoBox;
         private Label errorLabel;
-        private ComboBox wallpaperBox;
+        private FlatSelect wallpaperBox;
         private List<string> wallpaperIds = new List<string>();
         private List<SwatchButton> swatches = new List<SwatchButton>();
         private List<Panel> ambienceTiles = new List<Panel>();
@@ -1013,11 +1167,11 @@ namespace SpotifyPortable
             panelOpacity = cfg.PanelOpacity;
             reduceMotion = cfg.ReduceMotion; cleanHome = cfg.CleanHome; memoryMode = cfg.MemoryMode; hideCanvas = cfg.HideCanvas;
 
-            Text = "Spotify Portable";
-            ClientSize = new Size(540, 858);
+            Text = firstRun ? "Spotify Portable" : "Réglages Spotify Portable";
+            ClientSize = new Size(560, 734);
             StartPosition = FormStartPosition.CenterScreen;
-            int maxH = Screen.PrimaryScreen.WorkingArea.Height - 80;
-            if (ClientSize.Height > maxH) { ClientSize = new Size(540, Math.Max(460, maxH)); AutoScroll = true; }
+            int maxH = Screen.PrimaryScreen.WorkingArea.Height - 60;
+            if (ClientSize.Height > maxH) { ClientSize = new Size(560, Math.Max(460, maxH)); AutoScroll = true; }
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             BackColor = Theme.Bg;
@@ -1025,78 +1179,84 @@ namespace SpotifyPortable
             Font = new Font("Segoe UI", 9.5f);
             DoubleBuffered = true;
 
-            RoundPanel header = new RoundPanel();
-            header.Radius = 26; header.Fill = Color.FromArgb(24, 27, 33); header.Fill2 = Theme.Alpha(accent, 55); header.Gradient = true; header.BorderColor = Theme.Alpha(accent, 70);
-            header.Location = new Point(22, 20); header.Size = new Size(496, 118);
-            Controls.Add(header);
-
-            Label logo = new Label();
-            logo.Text = "♪"; logo.Font = new Font("Segoe UI Symbol", 26f, FontStyle.Bold); logo.ForeColor = Color.FromArgb(12, 14, 16);
-            logo.TextAlign = ContentAlignment.MiddleCenter; logo.BackColor = accent; logo.Location = new Point(22, 26); logo.Size = new Size(64, 64);
-            logo.Paint += delegate(object s, PaintEventArgs pe)
+            // En-tête sobre : une marque discrète, un titre, une ligne de contexte.
+            Panel mark = new Panel();
+            mark.Location = new Point(24, 18); mark.Size = new Size(34, 34); mark.BackColor = Theme.Bg;
+            mark.Tag = "accent-mark";
+            mark.Paint += delegate(object s, PaintEventArgs pe)
             {
                 pe.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                pe.Graphics.Clear(header.BackColor);
-                using (GraphicsPath gp = Theme.Round(new Rectangle(0, 0, 63, 63), 22))
-                using (SolidBrush b = new SolidBrush(accent)) pe.Graphics.FillPath(b, gp);
-                TextRenderer.DrawText(pe.Graphics, "♪", logo.Font, new Rectangle(0, -2, 64, 64), Color.FromArgb(10, 12, 14), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                Rectangle rr = new Rectangle(0, 0, 33, 33);
+                using (GraphicsPath gp = Theme.Round(rr, 8))
+                {
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(24, 26, 31))) pe.Graphics.FillPath(b, gp);
+                    using (Pen pen = new Pen(Theme.Border, 1f)) pe.Graphics.DrawPath(pen, gp);
+                }
+                using (Font nf = new Font("Segoe UI Symbol", 13f, FontStyle.Regular))
+                    TextRenderer.DrawText(pe.Graphics, "♪", nf, rr, accent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             };
-            header.Controls.Add(logo);
+            Controls.Add(mark);
 
             Label title = new Label();
             title.Text = firstRun ? "Bienvenue sur Spotify Portable" : "Réglages Spotify Portable";
-            title.Font = new Font("Segoe UI Semibold", 17f, FontStyle.Bold); title.ForeColor = Theme.Text; title.AutoSize = false;
-            title.Location = new Point(102, 26); title.Size = new Size(380, 32); title.BackColor = Color.Transparent;
-            header.Controls.Add(title);
+            title.Font = new Font("Segoe UI Semibold", 14.5f, FontStyle.Bold); title.ForeColor = Theme.Text; title.AutoSize = false;
+            title.Location = new Point(70, 13); title.Size = new Size(466, 27); title.BackColor = Theme.Bg;
+            Controls.Add(title);
 
             Label sub = new Label();
-            sub.Text = "Aucun compte requis : choisis juste ton pseudo. La session Spotify de ce PC\nest reprise si elle existe ; connecter un compte reste facultatif.";
-            sub.Font = new Font("Segoe UI", 9.5f); sub.ForeColor = Color.FromArgb(205, 212, 224); sub.AutoSize = false;
-            sub.Location = new Point(104, 60); sub.Size = new Size(372, 42); sub.BackColor = Color.Transparent;
-            header.Controls.Add(sub);
+            sub.Text = firstRun
+                ? "Choisis juste ton pseudo pour commencer. Aucun compte Spotify n'est requis."
+                : "Aucun compte requis. La session Spotify de ce PC est reprise si elle existe.";
+            sub.Font = new Font("Segoe UI", 9f); sub.ForeColor = Theme.Sub; sub.AutoSize = false;
+            sub.Location = new Point(71, 40); sub.Size = new Size(465, 18); sub.BackColor = Theme.Bg;
+            Controls.Add(sub);
+
+            Panel rule = new Panel();
+            rule.Location = new Point(24, 68); rule.Size = new Size(512, 1); rule.BackColor = Theme.Border;
+            Controls.Add(rule);
 
             // Pseudo
-            Label pl = MakeLabel("TON PSEUDO", 22, 158, 10f, true);
-            Controls.Add(pl);
+            Controls.Add(MakeSection("Pseudo", 24, 80));
             RoundPanel pseudoWrap = new RoundPanel();
-            pseudoWrap.Radius = 16; pseudoWrap.Fill = Color.FromArgb(24, 27, 33); pseudoWrap.BorderColor = Theme.Border;
-            pseudoWrap.Location = new Point(22, 184); pseudoWrap.Size = new Size(496, 54);
+            pseudoWrap.Radius = 10; pseudoWrap.Fill = Theme.Panel; pseudoWrap.BorderColor = Theme.Border;
+            pseudoWrap.Location = new Point(24, 102); pseudoWrap.Size = new Size(512, 40);
             Controls.Add(pseudoWrap);
             pseudoBox = new TextBox();
-            pseudoBox.BorderStyle = BorderStyle.None; pseudoBox.BackColor = Color.FromArgb(24, 27, 33); pseudoBox.ForeColor = Theme.Text;
-            pseudoBox.Font = new Font("Segoe UI Semibold", 14f, FontStyle.Bold);
-            pseudoBox.Location = new Point(20, 12); pseudoBox.Size = new Size(456, 30); pseudoBox.MaxLength = 24;
+            pseudoBox.BorderStyle = BorderStyle.None; pseudoBox.BackColor = Theme.Panel; pseudoBox.ForeColor = Theme.Text;
+            pseudoBox.Font = new Font("Segoe UI", 11.5f);
+            pseudoBox.Location = new Point(12, 7); pseudoBox.Size = new Size(488, 26); pseudoBox.MaxLength = 24;
             pseudoBox.Text = cfg.Pseudo ?? "";
             pseudoWrap.Controls.Add(pseudoBox);
             pseudoWrap.Click += delegate { pseudoBox.Focus(); };
+            pseudoBox.Enter += delegate { pseudoWrap.BorderColor = accent; pseudoWrap.Invalidate(); };
+            pseudoBox.Leave += delegate { pseudoWrap.BorderColor = Theme.Border; pseudoWrap.Invalidate(); };
             SendMessage(pseudoBox.Handle, 0x1501, 1, "Ton pseudo…");
 
             errorLabel = new Label();
-            errorLabel.Text = ""; errorLabel.ForeColor = Color.FromArgb(255, 120, 120); errorLabel.Font = new Font("Segoe UI", 8.5f);
-            errorLabel.Location = new Point(24, 241); errorLabel.Size = new Size(490, 18); errorLabel.BackColor = Color.Transparent;
+            errorLabel.Text = ""; errorLabel.ForeColor = Color.FromArgb(255, 130, 134); errorLabel.Font = new Font("Segoe UI", 8.5f);
+            errorLabel.Location = new Point(26, 146); errorLabel.Size = new Size(508, 16); errorLabel.BackColor = Theme.Bg;
             Controls.Add(errorLabel);
 
             // Accent
-            Label al = MakeLabel("COULEUR D'ACCENT", 22, 266, 10f, true);
-            Controls.Add(al);
-            int sx = 22;
+            Controls.Add(MakeSection("Couleur d'accent", 24, 172));
+            int sx = 24;
             foreach (string hex in Palette)
             {
                 Color c = ColorTranslator.FromHtml(hex);
                 SwatchButton sb = new SwatchButton();
-                sb.Swatch = c; sb.Location = new Point(sx, 290); sb.Selected = (SameColor(c, accent));
+                sb.Swatch = c; sb.Location = new Point(sx, 194); sb.Selected = (SameColor(c, accent));
                 sb.Click += delegate(object s, EventArgs e)
                 {
                     accent = ((SwatchButton)s).Swatch;
                     foreach (SwatchButton b in swatches) { b.Selected = SameColor(b.Swatch, accent); b.Invalidate(); }
                     RefreshAccentUi();
                 };
-                swatches.Add(sb); Controls.Add(sb); sx += 44;
+                swatches.Add(sb); Controls.Add(sb); sx += 38;
             }
             customColorBtn = new AccentButton();
-            customColorBtn.Ghost = true; customColorBtn.Radius = 14; customColorBtn.Text = "Personnalisée…";
+            customColorBtn.Ghost = true; customColorBtn.Radius = 8; customColorBtn.Text = "Personnalisée…";
             customColorBtn.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
-            customColorBtn.Location = new Point(292, 291); customColorBtn.Size = new Size(140, 38);
+            customColorBtn.Location = new Point(256, 194); customColorBtn.Size = new Size(150, 32);
             customColorBtn.Click += delegate
             {
                 using (ColorDialog cd = new ColorDialog())
@@ -1113,32 +1273,33 @@ namespace SpotifyPortable
             Controls.Add(customColorBtn);
 
             // Thèmes (8 tuiles sur 2 rangées)
-            Label bl = MakeLabel("THÈME", 22, 342, 10f, true);
-            Controls.Add(bl);
+            Controls.Add(MakeSection("Thème", 24, 242));
             for (int i = 0; i < Config.ThemeIds.Length; i++)
             {
                 string key = Config.ThemeIds[i];
-                string nm = Config.ThemeNames[i];
                 Panel tile = new Panel();
-                tile.Location = new Point(22 + (i % 4) * 125, 368 + (i / 4) * 63); tile.Size = new Size(117, 58); tile.Cursor = Cursors.Hand; tile.BackColor = Theme.Bg;
+                tile.Location = new Point(24 + (i % 4) * 130, 264 + (i / 4) * 50); tile.Size = new Size(122, 42); tile.Cursor = Cursors.Hand; tile.BackColor = Theme.Bg;
                 tile.Tag = key;
                 tile.Paint += delegate(object s, PaintEventArgs pe)
                 {
                     Panel t = (Panel)s; string k = (string)t.Tag; bool sel = k == background;
                     pe.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    Rectangle rr = new Rectangle(1, 1, t.Width - 3, t.Height - 3);
-                    using (GraphicsPath gp = Theme.Round(rr, 12))
+                    Rectangle rr = new Rectangle(0, 0, t.Width - 1, t.Height - 1);
+                    using (GraphicsPath gp = Theme.Round(rr, 8))
                     {
                         Color c1, c2;
                         ThemeColors(k, out c1, out c2);
                         using (LinearGradientBrush lb = new LinearGradientBrush(rr, c1, c2, 35f)) pe.Graphics.FillPath(lb, gp);
-                        using (Pen pen = new Pen(sel ? accent : Theme.Border, sel ? 2.4f : 1f)) pe.Graphics.DrawPath(pen, gp);
+                        using (Pen pen = new Pen(sel ? accent : Theme.Alpha(Color.White, 22), sel ? 1.8f : 1f)) pe.Graphics.DrawPath(pen, gp);
                     }
-                    using (GraphicsPath bp = Theme.Round(new Rectangle(11, 11, 16, 4), 2))
+                    using (GraphicsPath bp = Theme.Round(new Rectangle(10, 9, 12, 3), 1))
                     using (SolidBrush ab = new SolidBrush(ThemeAccentColor(k))) pe.Graphics.FillPath(ab, bp);
-                    string label = ThemeName(k);
-                    using (Font f = new Font("Segoe UI Semibold", 8.8f, FontStyle.Bold))
-                        TextRenderer.DrawText(pe.Graphics, label, f, new Rectangle(10, t.Height - 28, t.Width - 14, 20), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    if (sel)
+                    {
+                        using (SolidBrush db = new SolidBrush(accent)) pe.Graphics.FillEllipse(db, t.Width - 16, 8, 6, 6);
+                    }
+                    using (Font f = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
+                        TextRenderer.DrawText(pe.Graphics, ThemeName(k), f, new Rectangle(9, t.Height - 21, t.Width - 28, 16), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
                 };
                 tile.Click += delegate(object s, EventArgs e)
                 {
@@ -1149,15 +1310,12 @@ namespace SpotifyPortable
             }
 
             // Fond d'écran
-            Label wl = MakeLabel("FOND D'ÉCRAN", 22, 500, 10f, true);
-            Controls.Add(wl);
-            wallpaperBox = new ComboBox();
-            wallpaperBox.DropDownStyle = ComboBoxStyle.DropDownList;
-            wallpaperBox.FlatStyle = FlatStyle.Flat;
-            wallpaperBox.BackColor = Color.FromArgb(24, 27, 33);
-            wallpaperBox.ForeColor = Theme.Text;
-            wallpaperBox.Font = new Font("Segoe UI", 10f);
-            wallpaperBox.Location = new Point(22, 524); wallpaperBox.Size = new Size(496, 34);
+            Controls.Add(MakeSection("Fond d'écran", 24, 372));
+            wallpaperBox = new FlatSelect();
+            wallpaperBox.Font = new Font("Segoe UI", 9.5f);
+            wallpaperBox.Location = new Point(24, 394); wallpaperBox.Size = new Size(512, 32);
+            wallpaperBox.AccentColor = accent;
+            wallpaperBox.Tag = "accent-select";
             for (int i = 0; i < Config.WallpaperIds.Length; i++)
             {
                 wallpaperIds.Add(Config.WallpaperIds[i]);
@@ -1174,38 +1332,40 @@ namespace SpotifyPortable
             Controls.Add(wallpaperBox);
 
             // Options
-            Label ol = MakeLabel("OPTIONS", 22, 572, 10f, true);
-            Controls.Add(ol);
-
+            Controls.Add(MakeSection("Options", 24, 442));
             RoundPanel optPanel = new RoundPanel();
-            optPanel.Radius = 22; optPanel.Fill = Theme.Panel; optPanel.BorderColor = Theme.Border;
-            optPanel.Location = new Point(22, 596); optPanel.Size = new Size(496, 152);
+            optPanel.Radius = 10; optPanel.Fill = Theme.Panel; optPanel.BorderColor = Theme.Border;
+            optPanel.Location = new Point(24, 464); optPanel.Size = new Size(512, 126);
             Controls.Add(optPanel);
 
-            AddToggleRow(optPanel, 14, "Mode économie de mémoire", "Moins de RAM, même son (recommandé)", memoryMode, delegate(bool v) { memoryMode = v; });
-            AddToggleRow(optPanel, 60, "Accueil épuré", "Masque pubs, podcasts, onboarding et liens inutiles", cleanHome, delegate(bool v) { cleanHome = v; });
-            AddToggleRow(optPanel, 106, "Réduire les animations", "Interface plus directe et plus fluide", reduceMotion, delegate(bool v) { reduceMotion = v; });
+            AddToggleRow(optPanel, 0, "Mode économie de mémoire", "Moins de RAM, même son (recommandé)", memoryMode, delegate(bool v) { memoryMode = v; });
+            AddToggleRow(optPanel, 42, "Accueil épuré", "Masque pubs, podcasts, onboarding et liens inutiles", cleanHome, delegate(bool v) { cleanHome = v; });
+            AddToggleRow(optPanel, 84, "Réduire les animations", "Interface plus directe et plus fluide", reduceMotion, delegate(bool v) { reduceMotion = v; });
+            for (int si = 1; si < 3; si++)
+            {
+                Panel sep = new Panel();
+                sep.BackColor = Theme.Border; sep.Location = new Point(14, si * 42); sep.Size = new Size(484, 1);
+                optPanel.Controls.Add(sep);
+            }
 
             // Outils : raccourci Bureau, vidage du cache, dossier
-            Label tl = MakeLabel("OUTILS", 22, 754, 10f, true);
-            Controls.Add(tl);
-
-            AccentButton shortcutBtn = MakeToolButton("Raccourci Bureau", 22, 778, 160);
+            Controls.Add(MakeSection("Outils", 24, 604));
+            AccentButton shortcutBtn = MakeToolButton("Raccourci Bureau", 24, 626, 165);
             shortcutBtn.Click += delegate { CreateDesktopShortcut(); };
             Controls.Add(shortcutBtn);
 
-            AccentButton cacheBtn = MakeToolButton("Vider le cache…", 22 + 168, 778, 160);
+            AccentButton cacheBtn = MakeToolButton("Vider le cache…", 197, 626, 165);
             cacheBtn.Click += delegate { ClearCacheWithConfirm(); };
             Controls.Add(cacheBtn);
 
-            AccentButton folderBtn = MakeToolButton("Ouvrir le dossier", 22 + 336, 778, 160);
+            AccentButton folderBtn = MakeToolButton("Ouvrir le dossier", 370, 626, 166);
             folderBtn.Click += delegate { try { Process.Start("explorer.exe", baseDir); } catch { } };
             Controls.Add(folderBtn);
 
             launchBtn = new AccentButton();
-            launchBtn.Accent = accent; launchBtn.Radius = 20; launchBtn.Text = "Lancer Spotify  →";
-            launchBtn.Font = new Font("Segoe UI Semibold", 12.5f, FontStyle.Bold);
-            launchBtn.Location = new Point(22, 818); launchBtn.Size = new Size(496, 40);
+            launchBtn.Accent = accent; launchBtn.Radius = 10; launchBtn.Text = "Lancer Spotify";
+            launchBtn.Font = new Font("Segoe UI Semibold", 11f, FontStyle.Bold);
+            launchBtn.Location = new Point(24, 674); launchBtn.Size = new Size(512, 42);
             launchBtn.Click += delegate { TryLaunch(); };
             Controls.Add(launchBtn);
             accentButtons.Add(launchBtn);
@@ -1227,26 +1387,26 @@ namespace SpotifyPortable
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, string lParam);
 
-        private Label MakeLabel(string text, int x, int y, float size, bool bold)
+        private Label MakeSection(string text, int x, int y)
         {
             Label l = new Label();
-            l.Text = text; l.ForeColor = Theme.Sub; l.Font = new Font("Segoe UI Semibold", size, bold ? FontStyle.Bold : FontStyle.Regular);
-            l.Location = new Point(x, y); l.AutoSize = true; l.BackColor = Color.Transparent;
+            l.Text = text; l.ForeColor = Theme.Text; l.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold);
+            l.Location = new Point(x, y); l.AutoSize = false; l.Size = new Size(512, 18); l.BackColor = Theme.Bg;
             return l;
         }
 
         private void AddToggleRow(RoundPanel parent, int y, string title, string desc, bool value, Action<bool> setter)
         {
             Label t = new Label();
-            t.Text = title; t.ForeColor = Theme.Text; t.Font = new Font("Segoe UI Semibold", 9.8f, FontStyle.Bold);
-            t.Location = new Point(18, y); t.Size = new Size(340, 20); t.BackColor = parent.Fill;
+            t.Text = title; t.ForeColor = Theme.Text; t.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
+            t.Location = new Point(14, y + 5); t.Size = new Size(410, 18); t.BackColor = parent.Fill;
             parent.Controls.Add(t);
             Label d = new Label();
-            d.Text = desc; d.ForeColor = Theme.Muted; d.Font = new Font("Segoe UI", 8.5f);
-            d.Location = new Point(18, y + 20); d.Size = new Size(390, 18); d.BackColor = parent.Fill;
+            d.Text = desc; d.ForeColor = Theme.Sub; d.Font = new Font("Segoe UI", 8.25f);
+            d.Location = new Point(14, y + 22); d.Size = new Size(420, 16); d.BackColor = parent.Fill;
             parent.Controls.Add(d);
             ToggleSwitch ts = new ToggleSwitch();
-            ts.Accent = accent; ts.Checked = value; ts.Location = new Point(parent.Width - 64, y + 5);
+            ts.Accent = accent; ts.Checked = value; ts.Location = new Point(parent.Width - 38 - 14, y + 11);
             ts.CheckedChanged += delegate { setter(ts.Checked); };
             parent.Controls.Add(ts);
             ts.Tag = "toggle";
@@ -1255,8 +1415,8 @@ namespace SpotifyPortable
         private AccentButton MakeToolButton(string text, int x, int y, int w)
         {
             AccentButton b = new AccentButton();
-            b.Ghost = true; b.Radius = 12; b.Text = text; b.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
-            b.Location = new Point(x, y); b.Accent = accent; b.Size = new Size(w, 34);
+            b.Ghost = true; b.Radius = 8; b.Text = text; b.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
+            b.Location = new Point(x, y); b.Accent = accent; b.Size = new Size(w, 32);
             return b;
         }
 
@@ -1369,6 +1529,10 @@ namespace SpotifyPortable
             {
                 RoundPanel rp = c as RoundPanel;
                 if (rp != null && rp.Gradient) { rp.Fill2 = Theme.Alpha(accent, 55); rp.BorderColor = Theme.Alpha(accent, 70); rp.Invalidate(); }
+                if ("accent-mark".Equals(c.Tag)) c.Invalidate();
+                FlatSelect fsel = c as FlatSelect;
+                if (fsel != null) { fsel.AccentColor = accent; fsel.Invalidate(); }
+                if (pseudoBox != null && pseudoBox.Focused && rp != null && rp.Controls.Contains(pseudoBox)) { rp.BorderColor = accent; rp.Invalidate(); }
                 UpdateToggles(c, accent);
             }
         }

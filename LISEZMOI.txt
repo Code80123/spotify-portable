@@ -233,3 +233,25 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5.1)
 
 Astuce : pour un raccourci sur le Bureau, utilise le bouton « Raccourci Bureau » des réglages,
 ou clic droit sur « Spotify Portable.exe » > Envoyer vers > Bureau (créer un raccourci).
+
+10) AUTRES PLATEFORMES (même dépôt GitHub : Code80123/spotify-portable)
+   Les binaires sont dans les assets des releases GitHub, les tutoriels à la racine du dépôt :
+   - ANDROID (1.1.0) : SpotifyPortable-Android-1.1.0.apk (Android 7.0+, ~3,3 Mo). Compagnon de
+     Spotify (accès aux notifications pour voir le morceau en cours et le piloter) + lecteur local
+     en arrière-plan (pochettes, paroles synchronisées, enchaînement automatique). Hors Play Store :
+     sideloading, avertissement Play Protect normal, pas de mise à jour automatique.
+     Tutoriel : TUTORIEL-ANDROID.md
+   - IPHONE (1.1.0 bêta) : SpotifyPortable-iOS-1.1.0-unsigned.ipa (iOS 15+). IPA non signé, compilé
+     par GitHub Actions, à signer avec son identifiant Apple via Sideloadly (Windows/macOS) ou
+     AltStore (expiration 7 jours avec un compte Apple gratuit). Lecture locale, écran verrouillé,
+     import depuis l'app Fichiers, paroles LRCLIB/Lyrics.ovh/Songsear. iOS interdit la lecture des
+     notifications d'une autre application : le morceau en cours dans Spotify n'est pas détecté.
+     Tutoriel : TUTORIEL-IPHONE.md
+   - LINUX / macOS (1.0-beta.1) : Spotify-Portable-Studio-1.0-beta-Linux-macOS.zip (~3 Mo, Python 3
+     uniquement). Serveur local (127.0.0.1:8765) ouvert dans le navigateur : même interface (18 fonds,
+     accent, paroles), bibliothèque Ma musique scannée dans un dossier, lecture HTML5, Spotify piloté
+     par playerctl (Linux, MPRIS) ou AppleScript (macOS). Options : --music, --port, --no-browser.
+     Tutoriel : TUTORIEL-LINUX-MACOS.md
+   - WINDOWS 1.5.1 : le lanceur seul (Spotify-Portable.exe) est joint à la release v1.5.1 ; remplace
+     « Spotify Portable.exe » dans un dossier 1.5 (le paquet complet reste Spotify-Portable-Studio-v1.5-complet.zip,
+     release v1.5.0). Nouveauté 1.5.1 : paroles avec secours automatiques QQ Music, NetEase, Lyrics.ovh, Songsear.

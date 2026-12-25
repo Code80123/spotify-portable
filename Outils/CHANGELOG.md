@@ -1,5 +1,65 @@
 # Journal des modifications - Spotify Portable
 
+## Version 1.1.0 Android · 1.1.0 iOS (bêta) · 1.0-beta.1 Linux/macOS — 25 décembre 2026
+
+### Android 1.1.0 (APK `SpotifyPortable-Android-1.1.0.apk`)
+- **Lecteur local** : demande de focus audio (API 26+ et API héritée), pause à la déconnexion du casque
+  (`ACTION_AUDIO_BECOMING_NOISY`), `WAKE_LOCK` en lecture écran éteint, nettoyage sur fin de morceau /
+  erreur, fondu et restauration du volume, indicateur `ended` fiable.
+- **Service « En cours »** : réinitialisation durée/position/pochette au changement de morceau, métadonnées
+  appliquées après création de la session, vérification d'accès aux notifications fiabilisée, commandes
+  média par `MediaController` (MediaSession) avec repli sur les touches média, gestion de Spotify Lite.
+- **Ma musique** : import avec bilan (`ajoutés`, `doublons`, `illisibles`), conservation des morceaux aux
+  tags illisibles (titre = nom du fichier), import thread-safe, permissions persistantes ; toast de bilan.
+  Pochettes chargées séquentiellement (une à la fois) ; enchaînement automatique des morceaux locaux, sans
+  relance en boucle sur le dernier ; pause des mises à jour quand l'application est en arrière-plan.
+- **Paroles** : correction d'un bug Unicode de normalisation (les caractères japonais/chinois/coréens
+  étaient décomposés et pouvaient mal correspondre) ; le cache négatif n'est plus écrit hors ligne ;
+  secours QQ Music, NetEase, Lyrics.ovh, Songsear (comme Windows 1.5.1).
+- **Navigation** : bouton retour Android → revient à l'onglet « En cours » avant de quitter ;
+  `touch-action: manipulation`, `openSpotify` essaie `com.spotify.music` puis `com.spotify.lite`,
+  erreurs de pochette gérées, `null` vérifiés.
+- **Manifeste / build** : permissions `WAKE_LOCK` + `<queries>` Spotify ; `versionCode 2`,
+  `versionName 1.1.0`, compilation Java en UTF-8 ; `minSdk 24` (Android 7.0), cible API 34.
+- **Tests** : 30/30 tests Java `LyricsClientTest` (dont LRCLIB en direct), 71/71 tests d'interface
+  Playwright (`Android/tests/ui/test_ui.py`). APK signé vérifié (`apksigner` v2, `zipalign`),
+  CI `.github/workflows/android.yml` (compilation de l'APK à chaque push).
+
+### iOS 1.1.0 (bêta, IPA non signé `SpotifyPortable-iOS-1.1.0-unsigned.ipa`)
+- Application **SwiftUI + WKWebView** : interface web commune (Android) + pont `iOS/bridge.js` vers
+  `window.SPAndroid` ; Lecture **AVAudioPlayer** en arrière-plan (session `playback`), écran verrouillé
+  (Now Playing, lecture/pause, déplacement), enchaînement automatique.
+- **Bibliothèque** : import via le sélecteur de documents iOS (copie dans `Documents/Music`), lecture des
+  tags et pochettes (AVFoundation), pochettes redimensionnées, suppression, persistance `library.json`.
+- **Paroles** : LRCLIB, Lyrics.ovh, Songsear, cache local (`Documents/lyrics-cache.json`).
+- **Limites iOS** : pas d'accès aux notifications de Spotify (le morceau Spotify n'est pas détecté) ;
+  IPA non signé à signer avec son identifiant Apple (Sideloadly/AltStore/Xcode) ; OGG/Opus non décodés.
+- **Compilation** : `.github/workflows/ios.yml` sur runner `macos-15` (XcodeGen + `xcodebuild`, sans
+  signature) → artifact et asset de release. Tutoriels : `TUTORIEL-IPHONE.md`.
+- **Tests** : 43/43 tests de l'interface et du pont iOS dans Chromium (`iOS/tests/test_ui_ios.py`).
+
+### Linux / macOS 1.0-beta.1 (`Spotify-Portable-Studio-1.0-beta-Linux-macOS.zip`)
+- Serveur local Python 3 (stdlib uniquement, `127.0.0.1`) : interface web commune + `bridge-web.js`,
+  flux audio avec requêtes `Range`, pochettes, paroles (mêmes sources que Windows), cache.
+- Bibliothèque scannée dans `~/.local/share/SpotifyPortableStudio/Music` (Linux) ou
+  `~/Library/Application Support/SpotifyPortableStudio/Music` (macOS), ou `--music` ; tags/pochettes via
+  `ffprobe`/`ffmpeg` ou `mutagen` (optionnels), titres dérivés des noms de fichiers sinon.
+- Spotify : morceau en cours et commandes via `playerctl` (MPRIS, Linux) ou AppleScript (macOS) ;
+  pochette, lecture/pause, suivant/précédent, position ; ouverture de Spotify sinon.
+- Lanceurs `Linux/lancer-linux.sh`, `macOS/lancer-macos.command`, `Linux/installer-linux.sh` (raccourci
+  menu), `Linux/construire_paquet_beta.py` (ZIP avec permissions exécutables).
+- **Tests** : 22/22 tests de paroles (`Linux/tests/test_lyrics.py`), 38/38 tests serveur + interface
+  (`Linux/tests/test_ui_web.py`). Tutoriel : `TUTORIEL-LINUX-MACOS.md`.
+
+### Windows et CI
+- Lanceur C# 1.5.1 recompilé sans avertissement (`Spotify-Portable.exe`, version fichier 1.5.1.0) ;
+  326/326 tests unitaires (`test-core.js`). Les tests live Windows n'ont pas été relancés (Spotify
+  n'était pas lancé en mode `--dev`).
+- CI : `.github/workflows/ios.yml` (macOS 15, IPA non signé + upload à la release), `.github/workflows/android.yml`
+  (corrigé : SDK Android préinstallé du runner, `setup-android@v3` n'étant plus fonctionnel), `.gitattributes`
+  (fins de ligne LF pour les scripts et sources).
+- Tutoriels : `TUTORIEL-ANDROID.md`, `TUTORIEL-IPHONE.md`, `TUTORIEL-LINUX-MACOS.md`.
+
 ## Version 1.5.1 - 22 décembre 2026 (Studio)
 
 ### Paroles : secours automatiques gratuits quand LRCLIB ne trouve rien

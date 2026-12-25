@@ -1,4 +1,4 @@
-# Spotify Portable — Studio v1.5
+# Spotify Portable — Studio v1.5.1 (Windows) · Android 1.1.0 · iOS 1.1.0 (bêta) · Linux/macOS 1.0-bêta
 
 Interface personnalisée pour Spotify sur Windows : verre dépoli permanent, fonds d'écran photo et animés,
 panneau « Personnaliser » en 6 onglets, thèmes automatiques (heure, profils d'artiste), diaporama de fond,
@@ -13,18 +13,59 @@ masqués en permanence, filet de sécurité).
 > Les seuls accès Internet sont les téléchargements YouTube / recherches demandés dans « Ma musique »
 > et la vérification de la dernière version publiée sur GitHub (mises à jour).
 
+## Plateformes
+
+| Plateforme | Version | Fichier (assets de la release) | Tutoriel |
+| --- | --- | --- | --- |
+| **Windows** | Studio **1.5.1** | paquet complet v1.5.0 (`Spotify-Portable-Studio-v1.5-complet.zip` / `.exe`) + lanceur **1.5.1** (`Spotify-Portable.exe`) | [LISEZMOI.txt](LISEZMOI.txt) |
+| **Android** | **1.1.0** | `SpotifyPortable-Android-1.1.0.apk` (~3,3 Mo, Android 7.0+) | [TUTORIEL-ANDROID.md](TUTORIEL-ANDROID.md) |
+| **iPhone** | **1.1.0 bêta** | `SpotifyPortable-iOS-1.1.0-unsigned.ipa` (non signé, iOS 15+, à signer avec son identifiant Apple) | [TUTORIEL-IPHONE.md](TUTORIEL-IPHONE.md) |
+| **Linux / macOS** | **1.0-beta.1** | `Spotify-Portable-Studio-1.0-beta-Linux-macOS.zip` (~3 Mo, Python 3 uniquement) | [TUTORIEL-LINUX-MACOS.md](TUTORIEL-LINUX-MACOS.md) |
+
+Les quatre interfaces partagent la même base web (`Android/app/src/main/assets/www`) : 18 fonds du Studio,
+verre dépoli, accent, onglets **En cours** / **Ma musique** / **Ambiance**, paroles synchronisées
+(LRCLIB, QQ Music, NetEase, Lyrics.ovh, Songsear).
+
+- **Android 1.1.0** : compagnon de Spotify (lit le morceau en cours via l'accès aux notifications et le
+  pilote par MediaSession) + lecteur local en arrière-plan (écran verrouillé, écouteurs), pochettes,
+  paroles, enchaînement automatique, correctifs d'accessibilité et de paroles (voir CHANGELOG).
+  Application signée (clé de débogage), hors Play Store : installation manuelle (sideloading).
+- **iOS 1.1.0 (bêta)** : application native SwiftUI/WKWebView + AVAudioPlayer (lecture en arrière-plan,
+  écran verrouillé), import depuis l'application Fichiers, tags et pochettes, paroles LRCLIB/Lyrics.ovh/
+  Songsear. **Non signée** : l'IPA est compilé par GitHub Actions (`.github/workflows/ios.yml`) et
+  s'installe avec Sideloadly ou AltStore muni de votre identifiant Apple. iOS interdit la lecture des
+  notifications d'une autre application : le morceau en cours dans Spotify n'est pas détecté.
+- **Linux / macOS 1.0-beta.1** : serveur local Python (127.0.0.1) qui sert l'interface dans le navigateur,
+  scanne un dossier de musique (ffprobe/mutagen optionnels), lit les fichiers en HTML5 et pilote Spotify
+  via `playerctl` (Linux, MPRIS) ou AppleScript (macOS). Bêta non testée sur un poste réel : les tests
+  automatisés couvrent le serveur, les paroles et l'interface.
+- **Windows 1.5.1** : chaîne de paroles avec secours automatiques (QQ Music, NetEase, Lyrics.ovh,
+  Songsear), en plus du Studio 1.5 (paroles, barre « Ma musique » plate, anti-pause Discord, bannière
+  « Mettre à jour », auto-réparation de `xpui.spa`, anti-pub).
+
 ## Téléchargement
 
 Les binaires complets sont publiés dans les **assets de la release GitHub** (le dépôt Git reste léger et ne versionne pas `App/`, `Bin/`, `Data/` ni les exécutables) :
 
-- **Version portable complète — ZIP** : `Spotify-Portable-Studio-v1.5-complet.zip`
-  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.5-complet.zip>
-- **Version portable complète — EXE auto-extractible** : `Spotify-Portable-Studio-v1.5-complet.exe`
-  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-v1.5-complet.exe>
-- **Lanceur seul** : `Spotify-Portable.exe` (uniquement si tu disposes déjà de `App/` et `Bin/`)
+- **Windows — paquet portable complet (v1.5.0) — ZIP** : `Spotify-Portable-Studio-v1.5-complet.zip`
+  <https://github.com/Code80123/spotify-portable/releases/download/v1.5.0/Spotify-Portable-Studio-v1.5-complet.zip>
+- **Windows — paquet portable complet (v1.5.0) — EXE auto-extractible** : `Spotify-Portable-Studio-v1.5-complet.exe`
+  <https://github.com/Code80123/spotify-portable/releases/download/v1.5.0/Spotify-Portable-Studio-v1.5-complet.exe>
+- **Windows — lanceur seul v1.5.1** : `Spotify-Portable.exe` (à placer dans un dossier portable contenant
+  déjà `App/` et `Bin/`, par exemple le paquet complet v1.5.0 ; remplace `Spotify Portable.exe`)
   <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable.exe>
+- **Android 1.1.0** : `SpotifyPortable-Android-1.1.0.apk`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/SpotifyPortable-Android-1.1.0.apk>
+- **iPhone 1.1.0 (bêta, non signé)** : `SpotifyPortable-iOS-1.1.0-unsigned.ipa`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/SpotifyPortable-iOS-1.1.0-unsigned.ipa>
+  (joint à la release par GitHub Actions ; sinon artifact `SpotifyPortable-iOS-unsigned` de l'onglet Actions)
+- **Linux / macOS 1.0-bêta** : `Spotify-Portable-Studio-1.0-beta-Linux-macOS.zip`
+  <https://github.com/Code80123/spotify-portable/releases/latest/download/Spotify-Portable-Studio-1.0-beta-Linux-macOS.zip>
 - **Empreintes SHA-256** : `SHA256SUMS.txt`
   <https://github.com/Code80123/spotify-portable/releases/latest/download/SHA256SUMS.txt>
+
+> Le paquet complet v1.5.0 fournit `App/` (Spotify complet) et `Bin/` (yt-dlp, ffmpeg). Pour passer en
+> 1.5.1, remplacez `Spotify Portable.exe` par le lanceur 1.5.1 ci-dessus (même dossier de données `Data/`).
 
 Le paquet complet contient **l'intégralité des fichiers Spotify (`App/`, 109 fichiers) et ses dépendances
 (`Bin/`)** : il fonctionne de façon autonome, **sans installer le Spotify « basique »** sur le PC.
@@ -36,6 +77,16 @@ intégrée), `Apps/xpui.portable.spa` (référence saine restaurée automatiquem
 de session** (`Users/`, `prefs`, journaux). Les deux SPA sont livrés avec une configuration assainie
 (`mediaPort: 0`, jeton vide). Décompresse le ZIP (ou lance l'EXE auto-extractible), puis double-clique sur
 `Spotify Portable.exe`. Le dossier `Data/` du paquet ne contient que `portable.ini`.
+
+## Nouveautés de la version 1.5.1 (Windows)
+
+- **Paroles — secours automatiques gratuits** : quand LRCLIB ne trouve rien, le serveur local interroge en
+  parallèle des sources libres sans clé (**QQ Music**, **NetEase**, **Lyrics.ovh**, **Songsear**) avec
+  correspondance stricte titre + artiste + durée ; la source utilisée est mémorisée dans le cache et
+  affichée dans le panneau (badge LRCLIB / QQ Music / NetEase / Lyrics.ovh / Songsear / cache).
+- **Lanceur et serveur local 1.5.1** (`AssemblyInfo.cs`, `ServerVersion`), libellés « Rechercher les
+  paroles en ligne (LRCLIB + secours auto) », anciennes entrées de cache « introuvable » relancées.
+- Détail complet dans `Outils/CHANGELOG.md` (section 1.5.1).
 
 ## Nouveautés de la version 1.5
 
@@ -173,9 +224,12 @@ de session** (`Users/`, `prefs`, journaux). Les deux SPA sont livrés avec une c
   `/lyrics` et `/lyrics/{id}`, cache, sauvegardes, mises à jour).
 - **Mises à jour** : bannière **« Mettre à jour »** en haut de tous les onglets dès qu'une release GitHub
   plus récente est publiée (vérification silencieuse au lancement puis toutes les 10 min).
-- **Tests** : 326 tests unitaires (`node Outils/Tests/test-core.js`, lancés aussi par GitHub Actions dans
-  `.github/workflows/ci.yml`) et 589 tests live (218 de non-régression v1.2 + 80 pour la v1.3 + 66 pour
-  l'anti-pub v1.4 + 225 pour la v1.5, scripts dans `Outils/Tests/live/`).
+- **Tests** : 326 tests unitaires Windows (`node Outils/Tests/test-core.js`, lancés aussi par GitHub Actions
+  dans `.github/workflows/ci.yml`), 71 tests d'interface Android (`python Android/tests/ui/test_ui.py`),
+  30 tests Java Android (`LyricsClientTest`), 43 tests d'interface du pont iOS
+  (`python iOS/tests/test_ui_ios.py`), 22 + 38 tests Linux/macOS (`Linux/tests/test_lyrics.py`,
+  `Linux/tests/test_ui_web.py`), et 589 tests live Windows (218 de non-régression v1.2 + 80 pour la v1.3 +
+  66 pour l'anti-pub v1.4 + 225 pour la v1.5, scripts dans `Outils/Tests/live/`).
 
 ## Contenu du dépôt
 
@@ -188,9 +242,18 @@ de session** (`Users/`, `prefs`, journaux). Les deux SPA sont livrés avec une c
 | `Outils/AppliquerPersonnalisation.py` | Réinjecte `Personnalisation/` dans `App/Apps/xpui.spa` et met à jour `xpui.portable.spa` |
 | `Outils/Tests/test-core.js` | Tests unitaires des fonctions pures (`node Outils/Tests/test-core.js`) |
 | `Outils/Tests/live/` | Tests live v1.2 à v1.5 pilotant l'interface réelle dans Spotify (`--dev`) |
-| `.github/workflows/ci.yml` | Intégration continue : tests unitaires + compilation du lanceur C# |
+| `.github/workflows/ci.yml` | Intégration continue : tests unitaires Windows + compilation du lanceur C# |
+| `.github/workflows/android.yml` | Intégration continue : compilation de l'APK Android (artifact) |
+| `.github/workflows/ios.yml` | Intégration continue : compilation de l'IPA iOS non signé sur macOS (artifact + asset de release) |
+| `Android/` | Application Android 1.1.0 : sources Java (`MainActivity`, `LocalPlayer`, `NowPlayingService`, `Library`, `LyricsClient`), interface web partagée (`app/src/main/assets/www`), tests Java et Playwright (`tests/`) |
+| `iOS/` | Application iOS 1.1.0 bêta : sources Swift (`App`, `Player`, `Library`, `Lyrics`), `bridge.js`, `project.yml` (XcodeGen), `sync-assets.sh`, tests d'interface (`tests/`) |
+| `Linux/` | Studio Linux/macOS 1.0-bêta : serveur Python (`spotify_portable_studio.py`), paroles (`lyrics.py`), pont web (`bridge-web.js`), lanceurs, constructeur de paquet, tests |
+| `macOS/` | Lanceur macOS du dépôt (`lancer-macos.command`) |
+| `TUTORIEL-ANDROID.md` | Tutoriel d'installation Android (sideloading, accès notifications, import, dépannage) |
+| `TUTORIEL-IPHONE.md` | Tutoriel d'installation iPhone (IPA non signé, Sideloadly / AltStore, mode développeur, limites) |
+| `TUTORIEL-LINUX-MACOS.md` | Tutoriel du studio Linux / macOS bêta (Python, playerctl, AppleScript) |
 | `Outils/CHANGELOG.md` | Historique détaillé des versions |
-| `LISEZMOI.txt` | Mode d'emploi complet de la version portable |
+| `LISEZMOI.txt` | Mode d'emploi complet de la version portable Windows |
 
 ## Ce qui n'est pas dans le dépôt Git
 

@@ -26,6 +26,7 @@ targets:
         UIStatusBarStyle: UIStatusBarStyleLightContent
         UIViewControllerBasedStatusBarAppearance: false
         ITSAppUsesNonExemptEncryption: false
+    scheme: {}
     sources:
       - path: Sources
         excludes:

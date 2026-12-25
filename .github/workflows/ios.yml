@@ -47,7 +47,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project SpotifyPortable.xcodeproj \
-            -target SpotifyPortable -configuration Release -sdk iphoneos \
+            -scheme SpotifyPortable -configuration Release -sdk iphoneos \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build | tee xcodebuild.log | tail -n 30

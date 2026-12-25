@@ -181,7 +181,7 @@ release GitHub lors de sa publication. Localement (Mac + Xcode requis) :
 ```bash
 bash iOS/sync-assets.sh
 cd iOS && xcodegen generate
-xcodebuild -project SpotifyPortable.xcodeproj -target SpotifyPortable -configuration Release -sdk iphoneos \
+xcodebuild -project SpotifyPortable.xcodeproj -scheme SpotifyPortable -configuration Release -sdk iphoneos \
   -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 ```
 

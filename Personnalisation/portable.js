@@ -887,7 +887,7 @@
   }
 
   var NEWS = [
-    ['Paroles', 'Le bouton « Paroles » affiche les paroles du morceau en cours, synchronisées quand elles le sont : lecteur « Ma musique », fichier .lrc/.txt, tags du morceau ou LRCLIB.'],
+    ['Paroles', 'Le bouton « Paroles » affiche les paroles du morceau en cours, synchronisées quand elles le sont : lecteur « Ma musique », fichier .lrc/.txt, tags du morceau, LRCLIB puis sources libres de secours (QQ Music, NetEase, Lyrics.ovh, Songsear).'],
     ['Barre « Ma musique » repensée', 'Le lecteur local remplace la barre Spotify en bas de la fenêtre : plate, sans dégradé, avec les contrôles au centre.'],
     ['Anti-pause Discord', 'En appel vocal Discord, Spotify reprend automatiquement la lecture après la pause automatique des 30 s.'],
     ['Mise à jour GitHub', 'Une bannière « Mettre à jour » apparaît dès qu\u2019une version plus récente est publiée sur GitHub (vérifiée au lancement).'],
@@ -2113,8 +2113,8 @@
             '<div class="sp-block" data-sp-lyrics-tools>' +
               '<div class="sp-block-head"><div class="sp-label">Paroles</div><span class="sp-count" data-sp-lyrics-count>Panneau latéral</span></div>' +
               '<button type="button" class="sp-mini-btn sp-mini-grow" data-sp-action="lyrics">' + UI.lyrics + '&nbsp;<span>Afficher les paroles</span></button>' +
-              '<label class="sp-check"><input type="checkbox" data-sp-lyrics-online><span class="sp-check-box">' + UI.check + '</span><span>Rechercher les paroles en ligne (LRCLIB)</span></label>' +
-              '<div class="sp-hint">Le bouton « Paroles » (à côté de « Personnaliser » ou dans le lecteur « Ma musique ») ouvre un panneau avec les paroles du morceau en cours : fichier importé (.lrc/.txt), tags du fichier, puis LRCLIB si la recherche en ligne est activée. Les morceaux du lecteur « Ma musique » peuvent recevoir un fichier de paroles ; sans connexion, seules les paroles locales sont disponibles.</div>' +
+              '<label class="sp-check"><input type="checkbox" data-sp-lyrics-online><span class="sp-check-box">' + UI.check + '</span><span>Rechercher les paroles en ligne (LRCLIB + secours auto)</span></label>' +
+              '<div class="sp-hint">Le bouton « Paroles » (à côté de « Personnaliser » ou dans le lecteur « Ma musique ») ouvre un panneau avec les paroles du morceau en cours : fichier importé (.lrc/.txt), tags du fichier, puis recherche en ligne automatique — LRCLIB d\u2019abord, et si introuvable, sources libres de secours (QQ Music, NetEase, Lyrics.ovh, Songsear) avec contrôle du titre, de l\u2019artiste et de la durée. Les morceaux du lecteur « Ma musique » peuvent recevoir un fichier de paroles ; sans connexion, seules les paroles locales sont disponibles.</div>' +
             '</div>' +
             '<div class="sp-block">' +
               '<div class="sp-block-head"><div class="sp-label">Récap de l\u2019année</div><span class="sp-count" data-sp-wrapped-year></span></div>' +
@@ -5113,12 +5113,17 @@
     return 0;
   }
 
+  var LYRICS_SOURCES = { lrclib: 'LRCLIB', qqmusic: 'QQ Music', netease: 'NetEase', lyricsovh: 'Lyrics.ovh', songsear: 'Songsear' };
+  function lyricsSourceName(source, cached) {
+    if (source === 'fichier') return 'fichier local';
+    if (source === 'tags') return 'tags du fichier';
+    var base = LYRICS_SOURCES[source] || source || 'LRCLIB';
+    return cached ? base + ' · cache' : base;
+  }
+
   function lyricsSourceLabel() {
     if (lyrics.status !== 'ready') return '';
-    if (lyrics.source === 'fichier') return 'fichier local';
-    if (lyrics.source === 'tags') return 'tags du fichier';
-    if (lyrics.source === 'lrclib') return lyrics.cached ? 'LRCLIB · cache' : 'LRCLIB';
-    return lyrics.source || '';
+    return lyricsSourceName(lyrics.source, lyrics.cached);
   }
 
   function loadLyrics(force) {
@@ -5144,7 +5149,7 @@
       : 'title=' + encodeURIComponent(tr.title) + '&artist=' + encodeURIComponent(tr.artist) + '&duration=' + encodeURIComponent(String(Math.round(tr.duration || 0)));
     qs += '&online=' + (lyrics.online ? '1' : '0');
     if (force) qs += '&refresh=1';
-    mediaFetch('/lyrics?' + qs, {}, 20000).then(function (j) {
+    mediaFetch('/lyrics?' + qs, {}, 25000).then(function (j) {
       if (seq !== lyrics.reqSeq || !lyrics.open) return;
       if (lyricsTrackKeyOf(lyricsCurrentTrack()) !== key) return; // morceau changé entre-temps : le tick rechargera
       lyrics.loading = false;
@@ -5201,9 +5206,9 @@
     else if (!tr) stateMsg = 'Aucun morceau en cours. Lance un titre dans Spotify ou dans « Ma musique » pour voir ses paroles.';
     else if (lyrics.status === 'empty') {
       if (lyrics.reason === 'offline_disabled') stateMsg = 'Recherche de paroles en ligne désactivée (onglet Outils → Paroles).' + (tr.kind === 'local' ? ' Tu peux importer un fichier .lrc ou .txt pour ce morceau.' : '');
-      else if (lyrics.reason === 'offline') stateMsg = 'Paroles indisponibles : LRCLIB injoignable (pas de connexion ?).';
+      else if (lyrics.reason === 'offline') stateMsg = 'Paroles indisponibles : aucune source en ligne joignable (pas de connexion ?).';
       else if (lyrics.reason === 'error') stateMsg = 'Paroles indisponibles : ' + (lyrics.error || 'serveur local injoignable.');
-      else stateMsg = 'Paroles introuvables pour ce morceau.' + (tr.kind === 'local' ? ' Tu peux importer un fichier .lrc ou .txt (bouton en haut à droite).' : '');
+      else stateMsg = 'Paroles introuvables (LRCLIB et sources de secours).' + (tr.kind === 'local' ? ' Tu peux importer un fichier .lrc ou .txt (bouton en haut à droite).' : '');
     }
     var showLines = lyrics.status === 'ready' && lyrics.lines.length > 0 && !lyrics.instrumental;
     if (!showLines) {
@@ -5886,7 +5891,8 @@
       cleanLyricsText: cleanLyricsText,
       parseLrc: parseLrc,
       lyricsLineAt: lyricsLineAt,
-      lyricsTrackKey: lyricsTrackKey
+      lyricsTrackKey: lyricsTrackKey,
+      lyricsSourceName: lyricsSourceName
     };
   } catch (e) { }
 

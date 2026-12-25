@@ -45,10 +45,14 @@ de session** (`Users/`, `prefs`, journaux). Les deux SPA sont livrés avec une c
   l'onglet Outils (aucun nouveau raccourci clavier). Sources dans l'ordre : **fichier importé**
   (`.lrc` / `.txt` pour un morceau local, déposé depuis le panneau et enregistré dans
   `Data/LocalMusic/lyrics/<id>.lrc`), **tags du fichier** (ID3 `USLT`, MP4 `©lyr`, FLAC `LYRICS`),
-  puis **LRCLIB** (cache local `Data/Lyrics/cache.json`, 30 jours si trouvé, 24 h si introuvable,
-  500 entrées max ; route locale `GET /lyrics` protégée par jeton). Les paroles synchronisées
+  puis **LRCLIB** ; si LRCLIB ne trouve rien, une **recherche automatique de secours** interroge en
+  parallèle des sources libres sans clé (**QQ Music**, **NetEase**, **Lyrics.ovh**, **Songsear**) avec
+  contrôle strict du titre, de l'artiste et de la durée (aucune mauvaise correspondance retenue) ; la
+  source utilisée est affichée dans le panneau (cache local `Data/Lyrics/cache.json`, 30 jours si
+  trouvé, 24 h si introuvable, 500 entrées max, source mémorisée ; route locale `GET /lyrics` protégée
+  par jeton). Les paroles synchronisées
   (LRC) surlignent la ligne active au fil de la lecture (lecteur local ou position Spotify) et un
-  clic sur une ligne déplace le lecteur local ; l'option « Rechercher les paroles en ligne (LRCLIB) »
+  clic sur une ligne déplace le lecteur local ; l'option « Rechercher les paroles en ligne (LRCLIB + secours auto) »
   de l'onglet Outils (activée par défaut) coupe tout appel réseau quand elle est décochée. Le bouton
   « Paroles » natif de Spotify reste disponible.
 - **Barre « Ma musique » repensée** : quand le lecteur local joue, sa barre **remplace celle de Spotify**
@@ -146,8 +150,9 @@ de session** (`Users/`, `prefs`, journaux). Les deux SPA sont livrés avec une c
 - **Outils** : minuteur de sommeil (15/30/45/60/90/120 min) avec **fondu de 20 s** sur le lecteur local et
   pastille flottante, **Appels Discord** (anti-pause : relance Spotify si Discord le met en pause pendant un
   vocal, compteur de reprises), **Paroles** (bouton « Afficher les paroles », option « Rechercher les
-  paroles en ligne (LRCLIB) », panneau latéral : fichier `.lrc`/`.txt`, tags du fichier, LRCLIB, ligne
-  active synchronisée, seek au clic pour le lecteur local), raccourcis Wrapped / Top Titres de l'année,
+  paroles en ligne (LRCLIB + secours auto) », panneau latéral : fichier `.lrc`/`.txt`, tags du fichier,
+  LRCLIB puis sources libres de secours, ligne active synchronisée, seek au clic pour le lecteur local),
+  raccourcis Wrapped / Top Titres de l'année,
   **Entretien** (taille du cache,
   « Vider le cache », « Ouvrir le dossier »), rappel des raccourcis (dont `Ctrl+Alt+Espace` et
   `Ctrl+Alt+←/→` pour le lecteur local), mémoire & compte, **À propos** (versions, Nouveautés, vérification
@@ -161,14 +166,14 @@ de session** (`Users/`, `prefs`, journaux). Les deux SPA sont livrés avec une c
   YouTube (yt-dlp) en M4A / MP3 / MP4 avec **file d'attente et annulation individuelle**, édition des
   titres/auteurs/pochettes, **tri et statistiques** de la bibliothèque, « Tout lire » / « Aléatoire »,
   playlists locales avec **import / export M3U**, lecteur intégré, **paroles** (fichier local importé,
-  tags du morceau, LRCLIB en ligne ou hors ligne, ligne active synchronisée).
-- **Lanceur C# (v1.5)** : démarre Spotify avec un profil portable (`Data\`), applique la personnalisation,
+  tags du morceau, LRCLIB puis secours automatiques en ligne ou hors ligne, ligne active synchronisée).
+- **Lanceur C# (v1.5.1)** : démarre Spotify avec un profil portable (`Data\`), applique la personnalisation,
   **auto-répare `xpui.spa`** depuis `xpui.portable.spa` si Spotify l'a remplacé, vérifie le patch anti-pub,
   gère la mémoire et lance le serveur local « Ma musique » (`127.0.0.1`, routes `/discord-voice`,
   `/lyrics` et `/lyrics/{id}`, cache, sauvegardes, mises à jour).
 - **Mises à jour** : bannière **« Mettre à jour »** en haut de tous les onglets dès qu'une release GitHub
   plus récente est publiée (vérification silencieuse au lancement puis toutes les 10 min).
-- **Tests** : 317 tests unitaires (`node Outils/Tests/test-core.js`, lancés aussi par GitHub Actions dans
+- **Tests** : 326 tests unitaires (`node Outils/Tests/test-core.js`, lancés aussi par GitHub Actions dans
   `.github/workflows/ci.yml`) et 589 tests live (218 de non-régression v1.2 + 80 pour la v1.3 + 66 pour
   l'anti-pub v1.4 + 225 pour la v1.5, scripts dans `Outils/Tests/live/`).
 

@@ -206,7 +206,7 @@ namespace SpotifyPortable
 
     internal static class MediaServer
     {
-        public const string ServerVersion = "1.5";
+        public const string ServerVersion = "1.5.1";
         public const int MaxAutoBackups = 12;
         private const int MaxJsonBody = 65536;
         private const int MaxCoverBytes = 8 * 1024 * 1024;
@@ -226,6 +226,13 @@ namespace SpotifyPortable
         private static readonly Regex YtIdRx = new Regex("^[A-Za-z0-9_-]{6,20}$", RegexOptions.Compiled);
         private static readonly Regex YtUrlIdRx = new Regex(@"(?:[?&]v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{6,20})", RegexOptions.Compiled);
         private static readonly Regex AutoBackupRx = new Regex(@"^auto-\d{8}-\d{6}(?:-\d+)?\.json$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex QqMidRx = new Regex("^[A-Za-z0-9]{6,24}$", RegexOptions.Compiled);
+        private static readonly Regex LrcMetaRx = new Regex(@"^\s*\[[a-zA-Z#]+:[^\]]*\]\s*$", RegexOptions.Compiled);
+        private static readonly Regex LrcStampRx = new Regex(@"^(?:\s*\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\])+\s*", RegexOptions.Compiled);
+        private static readonly Regex LrcHasStampRx = new Regex(@"\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]", RegexOptions.Compiled);
+        private static readonly Regex HtmlBrRx = new Regex(@"<br\s*/?>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex HtmlTagRx = new Regex(@"<[^>]+>", RegexOptions.Compiled);
+        private static readonly Regex TitleDashRx = new Regex(@"\s+[-\u2013\u2014]\s+.*$", RegexOptions.Compiled);
 
         private static string baseDir = "";
         private static string musicDir = "";
@@ -3145,7 +3152,10 @@ namespace SpotifyPortable
                             foreach (KeyValuePair<string, object> kv in root)
                             {
                                 Dictionary<string, object> e = kv.Value as Dictionary<string, object>;
-                                if (e != null) lyricsCache[kv.Key] = e;
+                                if (e == null) continue;
+                                // Anciennes entrées « introuvable » d'avant les sources de secours : ignorées pour relancer la recherche.
+                                if (!MiniJson.Bool(e, "found", false) && MiniJson.Str(e, "source").Length == 0) continue;
+                                lyricsCache[kv.Key] = e;
                             }
                         }
                     }
@@ -3176,6 +3186,7 @@ namespace SpotifyPortable
                     sb.Append(",\"artist\":\"").Append(J(MiniJson.Str(e, "artist"))).Append('"');
                     sb.Append(",\"album\":\"").Append(J(MiniJson.Str(e, "album"))).Append('"');
                     sb.Append(",\"duration\":").Append(MiniJson.Num(e.ContainsKey("duration") ? e["duration"] : null, 0).ToString("0.###", CultureInfo.InvariantCulture));
+                    sb.Append(",\"source\":\"").Append(J(MiniJson.Str(e, "source"))).Append('"');
                     sb.Append(",\"synced\":\"").Append(J(MiniJson.Str(e, "synced"))).Append('"');
                     sb.Append(",\"plain\":\"").Append(J(MiniJson.Str(e, "plain"))).Append("\"}");
                 }
@@ -3203,7 +3214,7 @@ namespace SpotifyPortable
             }
         }
 
-        private static void LyricsCachePut(string key, bool found, bool instrumental, string title, string artist, string album, double duration, string synced, string plain)
+        private static void LyricsCachePut(string key, bool found, bool instrumental, string title, string artist, string album, double duration, string synced, string plain, string source)
         {
             LoadLyricsCache();
             lock (lyricsCacheLock)
@@ -3216,6 +3227,7 @@ namespace SpotifyPortable
                 e["artist"] = artist ?? "";
                 e["album"] = album ?? "";
                 e["duration"] = duration;
+                e["source"] = source ?? "";
                 e["synced"] = synced ?? "";
                 e["plain"] = plain ?? "";
                 lyricsCache[key] = e;
@@ -3259,13 +3271,213 @@ namespace SpotifyPortable
             r["artist"] = CleanText(MiniJson.Str(o, "artistName"), 160);
             r["album"] = CleanText(MiniJson.Str(o, "albumName"), 160);
             r["duration"] = MiniJson.Num(o.ContainsKey("duration") ? o["duration"] : null, 0);
+            r["source"] = "lrclib";
+            return r;
+        }
+
+        /* ------------------------------------------------------------------ */
+        /* Paroles : correspondance intelligente + sources de secours libres   */
+        /* ------------------------------------------------------------------ */
+
+        private const string LyricsBrowserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+        private const int MaxProviderChars = 512 * 1024;
+
+        private static string ReadTextBounded(Stream st, int maxChars)
+        {
+            if (st == null) return "";
+            using (StreamReader sr = new StreamReader(st, Encoding.UTF8))
+            {
+                char[] buf = new char[8192];
+                StringBuilder sb = new StringBuilder();
+                int n;
+                while ((n = sr.Read(buf, 0, buf.Length)) > 0)
+                {
+                    int room = maxChars - sb.Length;
+                    if (room <= 0) break;
+                    sb.Append(buf, 0, Math.Min(n, room));
+                    if (sb.Length >= maxChars) break;
+                }
+                return sb.ToString();
+            }
+        }
+
+        private static string HttpLyricsGet(string url, int timeoutMs, string referer, string accept, out int status)
+        {
+            status = 0;
+            try
+            {
+                HttpWebRequest rq = NewHttpRequest(url, timeoutMs, "GET");
+                rq.UserAgent = LyricsBrowserUa;
+                if (!string.IsNullOrEmpty(referer)) rq.Referer = referer;
+                if (!string.IsNullOrEmpty(accept)) rq.Accept = accept;
+                using (HttpWebResponse rs = (HttpWebResponse)rq.GetResponse())
+                using (Stream st = rs.GetResponseStream())
+                {
+                    status = (int)rs.StatusCode;
+                    return ReadTextBounded(st, MaxProviderChars);
+                }
+            }
+            catch (WebException wex)
+            {
+                try
+                {
+                    HttpWebResponse rs = wex.Response as HttpWebResponse;
+                    if (rs != null) { status = (int)rs.StatusCode; try { rs.Close(); } catch { } }
+                }
+                catch { }
+                return null;
+            }
+            catch { status = 0; return null; }
+        }
+
+        private static string DecodeHtml(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            try { return WebUtility.HtmlDecode(s); } catch { return s; }
+        }
+
+        private static string TitleCore(string title)
+        {
+            string s = StripTitleExtras(title ?? "");
+            s = TitleDashRx.Replace(s, " ");
+            return NormalizeLoose(s);
+        }
+
+        private static string[] InfoTokens(string normalized)
+        {
+            if (string.IsNullOrEmpty(normalized)) return new string[0];
+            return normalized.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        private static bool TokensContained(string[] small, string[] big)
+        {
+            if (small.Length == 0 || big.Length == 0) return false;
+            for (int i = 0; i < small.Length; i++)
+            {
+                bool hit = false;
+                for (int j = 0; j < big.Length; j++) { if (small[i] == big[j]) { hit = true; break; } }
+                if (!hit) return false;
+            }
+            return true;
+        }
+
+        /* Score de titre : 4 = identique (hors mentions entre parenthèses / suffixe « - … »), 2 = proche, 0 = différent. */
+        private static int TitleMatchScore(string queryTitle, string candTitle)
+        {
+            string qt = TitleCore(queryTitle), ct = TitleCore(candTitle);
+            if (qt.Length == 0 || ct.Length == 0) return 0;
+            if (qt == ct) return 4;
+            if (qt.Length >= 3 && ct.Length >= 3 && (qt.Contains(ct) || ct.Contains(qt))) return 2;
+            string[] qa = InfoTokens(qt), ca = InfoTokens(ct);
+            if (qa.Length >= 2 && ca.Length >= 2 && (TokensContained(qa, ca) || TokensContained(ca, qa))) return 2;
+            return 0;
+        }
+
+        /* L'artiste doit correspondre (artiste principal, ou tous ses mots présents chez le candidat). */
+        private static bool ArtistMatch(string queryArtist, string candArtist)
+        {
+            string qa = NormalizeLoose(FirstArtist(queryArtist));
+            if (qa.Length == 0) return true;
+            string ca = NormalizeLoose(candArtist);
+            if (ca.Length == 0) return false;
+            if (qa == ca) return true;
+            string[] qt = InfoTokens(qa), ct = InfoTokens(ca);
+            return TokensContained(qt, ct) || TokensContained(ct, qt);
+        }
+
+        private class LyricsCandidate
+        {
+            public string Id = "";
+            public string Title = "";
+            public string Artist = "";
+            public string Album = "";
+            public double Duration = 0;
+            public double Score = 0;
+        }
+
+        /* Un candidat n'est retenu que si le titre ET l'artiste correspondent ; la durée départage les versions. */
+        private static double ScoreLyricsCandidate(string title, string artist, double duration, string cTitle, string cArtist, double cDur, int index)
+        {
+            int ts = TitleMatchScore(title, cTitle);
+            if (ts == 0) return -1;
+            if (!ArtistMatch(artist, cArtist)) return -1;
+            double sc = ts + 3;
+            if (duration > 0 && cDur > 0)
+            {
+                double diff = Math.Abs(cDur - duration);
+                if (diff <= 2.5) sc += 3;
+                else if (diff <= 6) sc += 1.5;
+                else if (diff <= 15) sc -= 0.5;
+                else sc -= 3;
+            }
+            sc -= index * 0.02;
+            return sc;
+        }
+
+        private static void SortLyricsCandidates(List<LyricsCandidate> list)
+        {
+            list.Sort(delegate(LyricsCandidate a, LyricsCandidate b) { return b.Score.CompareTo(a.Score); });
+        }
+
+        private static string LyricsPlainFromLrc(string lrc)
+        {
+            if (string.IsNullOrEmpty(lrc)) return "";
+            string[] lines = lrc.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            StringBuilder sb = new StringBuilder();
+            int blanks = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string l = lines[i];
+                if (LrcMetaRx.IsMatch(l)) continue;
+                l = LrcStampRx.Replace(l, "").TrimEnd();
+                if (l.Trim().Length == 0)
+                {
+                    blanks++;
+                    if (sb.Length > 0 && blanks <= 1) sb.Append('\n');
+                    continue;
+                }
+                blanks = 0;
+                sb.Append(l).Append('\n');
+            }
+            return CleanLyrics(sb.ToString());
+        }
+
+        /* Sépare un texte de source en LRC synchronisé (si horodatages) + texte simple dérivé. */
+        private static bool SplitProviderLyrics(string raw, out string synced, out string plain)
+        {
+            synced = ""; plain = "";
+            string txt = CleanLyrics(DecodeHtml(raw));
+            if (txt.Length == 0) return false;
+            if (LrcHasStampRx.IsMatch(txt))
+            {
+                synced = txt;
+                plain = LyricsPlainFromLrc(txt);
+            }
+            else plain = txt;
+            return synced.Length > 0 || plain.Length > 0;
+        }
+
+        private static Dictionary<string, object> LyricsPick(string source, string synced, string plain, string title, string artist, string album, double duration, bool instrumental)
+        {
+            synced = CleanLyrics(synced);
+            plain = CleanLyrics(plain);
+            if (synced.Length > 0 && plain.Length == 0) plain = LyricsPlainFromLrc(synced);
+            if (synced.Length == 0 && plain.Length == 0 && !instrumental) return null;
+            Dictionary<string, object> r = new Dictionary<string, object>();
+            r["source"] = source;
+            r["instrumental"] = instrumental;
+            r["synced"] = synced;
+            r["plain"] = plain;
+            r["title"] = CleanText(title, 160);
+            r["artist"] = CleanText(artist, 160);
+            r["album"] = CleanText(album, 160);
+            r["duration"] = duration;
             return r;
         }
 
         private static Dictionary<string, object> LrclibPickBest(List<object> arr, string title, string artist, double duration)
         {
             if (arr == null) return null;
-            string nt = NormalizeLoose(title), na = NormalizeLoose(artist);
             double bestScore = -1;
             Dictionary<string, object> best = null;
             for (int i = 0; i < arr.Count && i < 40; i++)
@@ -3273,16 +3485,18 @@ namespace SpotifyPortable
                 Dictionary<string, object> o = arr[i] as Dictionary<string, object>;
                 Dictionary<string, object> p = LrclibPick(o);
                 if (p == null) continue;
-                double sc = 0;
-                if (nt.Length > 0 && NormalizeLoose(MiniJson.Str(o, "trackName")) == nt) sc += 3;
-                if (na.Length > 0 && NormalizeLoose(MiniJson.Str(o, "artistName")) == na) sc += 2;
+                int ts = TitleMatchScore(title, MiniJson.Str(o, "trackName"));
+                if (ts == 0) continue;
+                if (!ArtistMatch(artist, MiniJson.Str(o, "artistName"))) continue;
+                double sc = ts + 3;
                 double cd = MiniJson.Num(p["duration"], 0);
                 if (duration > 0 && cd > 0)
                 {
                     double diff = Math.Abs(cd - duration);
                     if (diff <= 2.5) sc += 3;
                     else if (diff <= 6) sc += 1;
-                    else sc -= 2;
+                    else if (diff <= 15) sc -= 1;
+                    else sc -= 3;
                 }
                 if (((string)p["synced"]).Length > 0) sc += 1.5;
                 sc -= i * 0.01;
@@ -3350,6 +3564,320 @@ namespace SpotifyPortable
                 }
                 catch { }
             }
+            return null;
+        }
+
+        private static string SafeQqMid(string v)
+        {
+            v = (v ?? "").Trim();
+            return QqMidRx.IsMatch(v) ? v : "";
+        }
+
+        /* QQ Music (gratuit, sans clé) : recherche puis paroles LRC synchronisées. */
+        private static Dictionary<string, object> QqMusicFetch(string title, string artist, double duration, out bool netErr)
+        {
+            netErr = false;
+            List<string> queries = new List<string>();
+            string q1 = CleanText(title + " " + FirstArtist(artist), 160).Trim();
+            if (q1.Length > 0) queries.Add(q1);
+            string q2 = CleanText(StripTitleExtras(title), 160).Trim();
+            if (q2.Length > 0 && !string.Equals(q2, q1, StringComparison.OrdinalIgnoreCase)) queries.Add(q2);
+            bool anyResponse = false;
+            for (int qi = 0; qi < queries.Count && qi < 2; qi++)
+            {
+                string url = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w=" + Uri.EscapeDataString(queries[qi]) + "&format=json&p=1&n=8";
+                int status;
+                string txt = HttpLyricsGet(url, 5000, "https://y.qq.com/", "application/json", out status);
+                if (status == 0) { netErr = true; return null; }
+                anyResponse = true;
+                if (txt == null || status != 200) continue;
+                List<LyricsCandidate> cands = new List<LyricsCandidate>();
+                try
+                {
+                    Dictionary<string, object> root = MiniJson.Parse(txt) as Dictionary<string, object>;
+                    Dictionary<string, object> data = root != null && root.ContainsKey("data") ? root["data"] as Dictionary<string, object> : null;
+                    Dictionary<string, object> song = data != null && data.ContainsKey("song") ? data["song"] as Dictionary<string, object> : null;
+                    List<object> list = song != null && song.ContainsKey("list") ? song["list"] as List<object> : null;
+                    if (list == null) continue;
+                    for (int i = 0; i < list.Count && i < 12; i++)
+                    {
+                        Dictionary<string, object> o = list[i] as Dictionary<string, object>;
+                        if (o == null) continue;
+                        string mid = SafeQqMid(MiniJson.Str(o, "songmid"));
+                        if (mid.Length == 0) continue;
+                        string st = DecodeHtml(MiniJson.Str(o, "songname"));
+                        string sa = "";
+                        List<object> singers = o.ContainsKey("singer") ? o["singer"] as List<object> : null;
+                        if (singers != null)
+                        {
+                            List<string> names = new List<string>();
+                            for (int k = 0; k < singers.Count && k < 8; k++)
+                            {
+                                Dictionary<string, object> sg = singers[k] as Dictionary<string, object>;
+                                string nm = sg != null ? DecodeHtml(MiniJson.Str(sg, "name")) : "";
+                                if (nm.Length > 0) names.Add(nm);
+                            }
+                            sa = string.Join(", ", names.ToArray());
+                        }
+                        double cd = MiniJson.Num(o.ContainsKey("interval") ? o["interval"] : null, 0);
+                        double sc = ScoreLyricsCandidate(title, artist, duration, st, sa, cd, i);
+                        if (sc < 0) continue;
+                        LyricsCandidate c = new LyricsCandidate();
+                        c.Id = mid; c.Title = st; c.Artist = sa; c.Album = DecodeHtml(MiniJson.Str(o, "albumname")); c.Duration = cd; c.Score = sc;
+                        cands.Add(c);
+                    }
+                }
+                catch { continue; }
+                SortLyricsCandidates(cands);
+                int tried = 0;
+                for (int i = 0; i < cands.Count && tried < 3; i++)
+                {
+                    LyricsCandidate c = cands[i];
+                    tried++;
+                    string lurl = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + Uri.EscapeDataString(c.Id) + "&format=json&nobase64=1&g_tk=5381&loginUin=0&hostUin=0&platform=yqq&needNewCode=0";
+                    int ls;
+                    string lt = HttpLyricsGet(lurl, 5000, "https://y.qq.com/portal/player.html", "application/json", out ls);
+                    if (ls == 0) { netErr = true; return null; }
+                    anyResponse = true;
+                    if (lt == null || ls != 200) continue;
+                    try
+                    {
+                        Dictionary<string, object> lo = MiniJson.Parse(lt) as Dictionary<string, object>;
+                        if (lo == null) continue;
+                        if (MiniJson.Num(lo.ContainsKey("retcode") ? lo["retcode"] : null, 0) != 0) continue;
+                        string synced, plain;
+                        if (!SplitProviderLyrics(MiniJson.Str(lo, "lyric"), out synced, out plain)) continue;
+                        Dictionary<string, object> res = LyricsPick("qqmusic", synced, plain, c.Title, c.Artist, c.Album, c.Duration, false);
+                        if (res != null) return res;
+                    }
+                    catch { }
+                }
+            }
+            netErr = !anyResponse && netErr;
+            return null;
+        }
+
+        /* NetEase Cloud Music (gratuit, sans clé) : recherche puis paroles LRC synchronisées. */
+        private static Dictionary<string, object> NetEaseFetch(string title, string artist, double duration, out bool netErr)
+        {
+            netErr = false;
+            List<string> queries = new List<string>();
+            string q1 = CleanText(title + " " + FirstArtist(artist), 160).Trim();
+            if (q1.Length > 0) queries.Add(q1);
+            string q2 = CleanText(StripTitleExtras(title), 160).Trim();
+            if (q2.Length > 0 && !string.Equals(q2, q1, StringComparison.OrdinalIgnoreCase)) queries.Add(q2);
+            bool anyResponse = false;
+            for (int qi = 0; qi < queries.Count && qi < 2; qi++)
+            {
+                string url = "https://music.163.com/api/search/get?s=" + Uri.EscapeDataString(queries[qi]) + "&type=1&limit=8&offset=0";
+                int status;
+                string txt = HttpLyricsGet(url, 5000, "https://music.163.com/", "application/json", out status);
+                if (status == 0) { netErr = true; return null; }
+                anyResponse = true;
+                if (txt == null || status != 200) continue;
+                List<LyricsCandidate> cands = new List<LyricsCandidate>();
+                try
+                {
+                    Dictionary<string, object> root = MiniJson.Parse(txt) as Dictionary<string, object>;
+                    Dictionary<string, object> result = root != null && root.ContainsKey("result") ? root["result"] as Dictionary<string, object> : null;
+                    List<object> songs = result != null && result.ContainsKey("songs") ? result["songs"] as List<object> : null;
+                    if (songs == null) continue;
+                    for (int i = 0; i < songs.Count && i < 12; i++)
+                    {
+                        Dictionary<string, object> o = songs[i] as Dictionary<string, object>;
+                        if (o == null) continue;
+                        long id = (long)MiniJson.Num(o.ContainsKey("id") ? o["id"] : null, 0);
+                        if (id <= 0) continue;
+                        string st = DecodeHtml(MiniJson.Str(o, "name"));
+                        List<string> names = new List<string>();
+                        List<object> artists = o.ContainsKey("artists") ? o["artists"] as List<object> : null;
+                        if (artists != null)
+                        {
+                            for (int k = 0; k < artists.Count && k < 8; k++)
+                            {
+                                Dictionary<string, object> ar = artists[k] as Dictionary<string, object>;
+                                string nm = ar != null ? DecodeHtml(MiniJson.Str(ar, "name")) : "";
+                                if (nm.Length > 0) names.Add(nm);
+                            }
+                        }
+                        string sa = string.Join(", ", names.ToArray());
+                        double cd = MiniJson.Num(o.ContainsKey("duration") ? o["duration"] : null, 0) / 1000.0;
+                        Dictionary<string, object> alb = o.ContainsKey("album") ? o["album"] as Dictionary<string, object> : null;
+                        string al = alb != null ? DecodeHtml(MiniJson.Str(alb, "name")) : "";
+                        double sc = ScoreLyricsCandidate(title, artist, duration, st, sa, cd, i);
+                        if (sc < 0) continue;
+                        LyricsCandidate c = new LyricsCandidate();
+                        c.Id = id.ToString(CultureInfo.InvariantCulture); c.Title = st; c.Artist = sa; c.Album = al; c.Duration = cd; c.Score = sc;
+                        cands.Add(c);
+                    }
+                }
+                catch { continue; }
+                SortLyricsCandidates(cands);
+                int tried = 0;
+                for (int i = 0; i < cands.Count && tried < 3; i++)
+                {
+                    LyricsCandidate c = cands[i];
+                    tried++;
+                    string lurl = "https://music.163.com/api/song/lyric?id=" + c.Id + "&lv=1&kv=1&tv=-1";
+                    int ls;
+                    string lt = HttpLyricsGet(lurl, 5000, "https://music.163.com/", "application/json", out ls);
+                    if (ls == 0) { netErr = true; return null; }
+                    anyResponse = true;
+                    if (lt == null || ls != 200) continue;
+                    try
+                    {
+                        Dictionary<string, object> lo = MiniJson.Parse(lt) as Dictionary<string, object>;
+                        if (lo == null) continue;
+                        Dictionary<string, object> lrcObj = lo.ContainsKey("lrc") ? lo["lrc"] as Dictionary<string, object> : null;
+                        string raw = lrcObj != null ? MiniJson.Str(lrcObj, "lyric") : "";
+                        if (raw.Trim().Length == 0) continue;
+                        string synced, plain;
+                        if (!SplitProviderLyrics(raw, out synced, out plain)) continue;
+                        Dictionary<string, object> res = LyricsPick("netease", synced, plain, c.Title, c.Artist, c.Album, c.Duration, false);
+                        if (res != null) return res;
+                    }
+                    catch { }
+                }
+            }
+            netErr = !anyResponse && netErr;
+            return null;
+        }
+
+        /* Lyrics.ovh (gratuit, sans clé) : paroles simples par artiste + titre. */
+        private static Dictionary<string, object> LyricsOvhFetch(string title, string artist, double duration, out bool netErr)
+        {
+            netErr = false;
+            if (artist.Length == 0) return null;
+            List<string> titles = new List<string>();
+            titles.Add(title);
+            string st = StripTitleExtras(title);
+            if (st.Length > 0 && st != title) titles.Add(st);
+            List<string> artists = new List<string>();
+            artists.Add(artist);
+            string fa = FirstArtist(artist);
+            if (fa.Length > 0 && fa != artist) artists.Add(fa);
+            bool anyResponse = false;
+            int tries = 0;
+            for (int ti = 0; ti < titles.Count && tries < 3; ti++)
+            {
+                for (int ai = 0; ai < artists.Count && tries < 3; ai++)
+                {
+                    string ua = artists[ai], ut = titles[ti];
+                    if (ua.Trim().Length == 0 || ut.Trim().Length == 0) continue;
+                    tries++;
+                    string url = "https://api.lyrics.ovh/v1/" + Uri.EscapeDataString(ua) + "/" + Uri.EscapeDataString(ut);
+                    int status;
+                    string txt = HttpLyricsGet(url, 5000, "https://api.lyrics.ovh/", "application/json", out status);
+                    if (status == 0) { netErr = true; return null; }
+                    anyResponse = true;
+                    if (txt == null || status != 200) continue;
+                    try
+                    {
+                        Dictionary<string, object> o = MiniJson.Parse(txt) as Dictionary<string, object>;
+                        string raw = o != null ? MiniJson.Str(o, "lyrics") : "";
+                        string plain = CleanLyrics(DecodeHtml(raw));
+                        if (plain.Length == 0) continue;
+                        Dictionary<string, object> res = LyricsPick("lyricsovh", "", plain, title, artist, "", duration, false);
+                        if (res != null) return res;
+                    }
+                    catch { }
+                }
+            }
+            netErr = !anyResponse && netErr;
+            return null;
+        }
+
+        private static string SongsearPlain(string html)
+        {
+            if (string.IsNullOrEmpty(html)) return "";
+            string s = HtmlBrRx.Replace(html, "\n");
+            s = Regex.Replace(s, @"</p\s*>", "\n", RegexOptions.IgnoreCase);
+            s = HtmlTagRx.Replace(s, "");
+            return CleanLyrics(DecodeHtml(s));
+        }
+
+        /* Songsear (gratuit, sans clé) : recherche + texte des paroles, avec contrôle strict titre + artiste. */
+        private static Dictionary<string, object> SongsearFetch(string title, string artist, double duration, out bool netErr)
+        {
+            netErr = false;
+            string q = CleanText(title + " " + FirstArtist(artist), 160).Trim();
+            if (q.Length == 0) return null;
+            int status;
+            string txt = HttpLyricsGet("https://songsear.ch/api/search?q=" + Uri.EscapeDataString(q), 5000, "https://songsear.ch/", "application/json", out status);
+            if (status == 0) { netErr = true; return null; }
+            if (txt == null || status != 200) return null;
+            List<LyricsCandidate> cands = new List<LyricsCandidate>();
+            try
+            {
+                Dictionary<string, object> root = MiniJson.Parse(txt) as Dictionary<string, object>;
+                List<object> results = root != null && root.ContainsKey("results") ? root["results"] as List<object> : null;
+                if (results == null) return null;
+                for (int i = 0; i < results.Count && i < 12; i++)
+                {
+                    Dictionary<string, object> o = results[i] as Dictionary<string, object>;
+                    if (o == null) continue;
+                    long id = (long)MiniJson.Num(o.ContainsKey("id") ? o["id"] : null, 0);
+                    if (id <= 0) continue;
+                    string st = DecodeHtml(MiniJson.Str(o, "name"));
+                    Dictionary<string, object> ar = o.ContainsKey("artist") ? o["artist"] as Dictionary<string, object> : null;
+                    string sa = ar != null ? DecodeHtml(MiniJson.Str(ar, "name")) : "";
+                    double sc = ScoreLyricsCandidate(title, artist, duration, st, sa, 0, i);
+                    if (sc < 0) continue;
+                    LyricsCandidate c = new LyricsCandidate();
+                    c.Id = id.ToString(CultureInfo.InvariantCulture); c.Title = st; c.Artist = sa; c.Score = sc;
+                    cands.Add(c);
+                }
+            }
+            catch { return null; }
+            SortLyricsCandidates(cands);
+            int tried = 0;
+            for (int i = 0; i < cands.Count && tried < 2; i++)
+            {
+                LyricsCandidate c = cands[i];
+                tried++;
+                int ds;
+                string dt = HttpLyricsGet("https://songsear.ch/api/song/" + c.Id, 5000, "https://songsear.ch/", "application/json", out ds);
+                if (ds == 0) { netErr = true; continue; }
+                if (dt == null || ds != 200) continue;
+                try
+                {
+                    Dictionary<string, object> o = MiniJson.Parse(dt) as Dictionary<string, object>;
+                    Dictionary<string, object> song = o != null && o.ContainsKey("song") ? o["song"] as Dictionary<string, object> : null;
+                    string raw = song != null ? MiniJson.Str(song, "text_html") : "";
+                    string plain = SongsearPlain(raw);
+                    if (plain.Length == 0) continue;
+                    Dictionary<string, object> res = LyricsPick("songsear", "", plain, c.Title, c.Artist, "", duration, false);
+                    if (res != null) return res;
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        /* Recherche automatique : LRCLIB d'abord, puis sources libres de secours en parallèle
+           (QQ Music, NetEase, Lyrics.ovh, Songsear) ; la meilleure source disponible gagne. */
+        private static Dictionary<string, object> LyricsFetchAuto(string title, string artist, double duration, out bool netErr)
+        {
+            bool lrNet;
+            Dictionary<string, object> res = LrclibFetch(title, artist, duration, out lrNet);
+            if (res != null) { netErr = false; return res; }
+            Dictionary<string, object> qqRes = null, neRes = null, ovhRes = null, ssRes = null;
+            bool qqNet = true, neNet = true, ovhNet = true, ssNet = true;
+            Thread tQq = new Thread(delegate() { try { qqRes = QqMusicFetch(title, artist, duration, out qqNet); } catch { } });
+            Thread tNe = new Thread(delegate() { try { neRes = NetEaseFetch(title, artist, duration, out neNet); } catch { } });
+            Thread tOvh = new Thread(delegate() { try { ovhRes = LyricsOvhFetch(title, artist, duration, out ovhNet); } catch { } });
+            Thread tSs = new Thread(delegate() { try { ssRes = SongsearFetch(title, artist, duration, out ssNet); } catch { } });
+            tQq.IsBackground = true; tNe.IsBackground = true; tOvh.IsBackground = true; tSs.IsBackground = true;
+            tQq.Start(); tNe.Start(); tOvh.Start(); tSs.Start();
+            tQq.Join();
+            if (qqRes != null) { netErr = false; return qqRes; }
+            tNe.Join();
+            if (neRes != null) { netErr = false; return neRes; }
+            tOvh.Join();
+            if (ovhRes != null) { netErr = false; return ovhRes; }
+            tSs.Join();
+            if (ssRes != null) { netErr = false; return ssRes; }
+            netErr = lrNet && qqNet && neNet && ovhNet && ssNet;
             return null;
         }
 
@@ -3428,14 +3956,16 @@ namespace SpotifyPortable
                 bool f = MiniJson.Bool(entry, "found", false);
                 if (f && !refresh)
                 {
-                    SendJson(ns, 200, LyricsJson(true, "lrclib", true, "", "", MiniJson.Bool(entry, "instrumental", false),
+                    string csrc = MiniJson.Str(entry, "source");
+                    if (csrc.Length == 0) csrc = "lrclib";
+                    SendJson(ns, 200, LyricsJson(true, csrc, true, "", "", MiniJson.Bool(entry, "instrumental", false),
                         title, artist, MiniJson.Str(entry, "album"), MiniJson.Num(entry.ContainsKey("duration") ? entry["duration"] : null, 0),
                         MiniJson.Str(entry, "synced"), MiniJson.Str(entry, "plain")));
                     return;
                 }
                 if (!f && fresh && !refresh)
                 {
-                    SendJson(ns, 200, LyricsJson(false, "lrclib", true, "notfound", "Paroles introuvables pour ce morceau.", false, title, artist, "", 0, "", ""));
+                    SendJson(ns, 200, LyricsJson(false, "auto", true, "notfound", "Paroles introuvables pour ce morceau.", false, title, artist, "", 0, "", ""));
                     return;
                 }
             }
@@ -3445,28 +3975,29 @@ namespace SpotifyPortable
                 return;
             }
             bool netErr;
-            Dictionary<string, object> res = LrclibFetch(title, artist, duration, out netErr);
+            Dictionary<string, object> res = LyricsFetchAuto(title, artist, duration, out netErr);
             if (res == null)
             {
                 if (netErr)
                 {
-                    SendJson(ns, 200, LyricsJson(false, "lrclib", false, "offline", "LRCLIB injoignable (pas de connexion ?).", false, title, artist, "", 0, "", ""));
+                    SendJson(ns, 200, LyricsJson(false, "auto", false, "offline", "Aucune source de paroles joignable (pas de connexion ?).", false, title, artist, "", 0, "", ""));
                 }
                 else
                 {
-                    LyricsCachePut(key, false, false, title, artist, "", 0, "", "");
-                    SendJson(ns, 200, LyricsJson(false, "lrclib", false, "notfound", "Paroles introuvables pour ce morceau.", false, title, artist, "", 0, "", ""));
+                    LyricsCachePut(key, false, false, title, artist, "", 0, "", "", "auto");
+                    SendJson(ns, 200, LyricsJson(false, "auto", false, "notfound", "Paroles introuvables pour ce morceau.", false, title, artist, "", 0, "", ""));
                 }
                 return;
             }
+            string source = (string)res["source"];
             string synced = (string)res["synced"], plain = (string)res["plain"];
             bool instr = (bool)res["instrumental"];
             string rTitle = (string)res["title"]; if (rTitle.Length == 0) rTitle = title;
             string rArtist = (string)res["artist"]; if (rArtist.Length == 0) rArtist = artist;
             string rAlbum = (string)res["album"];
             double rDur = (double)res["duration"]; if (rDur <= 0) rDur = duration;
-            LyricsCachePut(key, true, instr, rTitle, rArtist, rAlbum, rDur, synced, plain);
-            SendJson(ns, 200, LyricsJson(true, "lrclib", false, "", "", instr, rTitle, rArtist, rAlbum, rDur, synced, plain));
+            LyricsCachePut(key, true, instr, rTitle, rArtist, rAlbum, rDur, synced, plain, source);
+            SendJson(ns, 200, LyricsJson(true, source, false, "", "", instr, rTitle, rArtist, rAlbum, rDur, synced, plain));
         }
 
         private static void HandleLyricsPost(NetworkStream ns, HttpReq req, string id)

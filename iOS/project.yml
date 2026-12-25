@@ -1,0 +1,48 @@
+name: SpotifyPortable
+options:
+  bundleIdPrefix: com.spotifyportable
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+targets:
+  SpotifyPortable:
+    type: application
+    platform: iOS
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Spotify Portable
+        CFBundleShortVersionString: "1.1.0"
+        CFBundleVersion: "2"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIBackgroundModes:
+          - audio
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: false
+        ITSAppUsesNonExemptEncryption: false
+    sources:
+      - path: Sources
+        excludes:
+          - "Resources/www/**"
+          - "Info.plist"
+      - path: Sources/Resources/www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.spotifyportable.ios
+        PRODUCT_NAME: SpotifyPortable
+        MARKETING_VERSION: "1.1.0"
+        CURRENT_PROJECT_VERSION: "2"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        ENABLE_USER_SCRIPT_SANDBOXING: NO

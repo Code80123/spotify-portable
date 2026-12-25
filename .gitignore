@@ -9,6 +9,33 @@
 *.pdb
 *.obj
 
+# Android (Gradle, SDK local, sorties de build)
+Android/.gradle/
+Android/build/
+Android/app/build/
+Android/sdk/
+Android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# iOS (générés : projet Xcode, ressources synchronisées, build, IPA)
+iOS/SpotifyPortable.xcodeproj/
+iOS/Sources/Info.plist
+iOS/Sources/Resources/www/
+iOS/build/
+iOS/Payload/
+iOS/*.log
+*.ipa
+
+# Linux / macOS (bêta) : caches Python et paquets générés
+Linux/__pycache__/
+Linux/build/
+macOS/build/
+Linux/*.zip
+*.AppImage
+
 # Caches et divers
 __pycache__/
 *.pyc

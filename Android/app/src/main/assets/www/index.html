@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050508">
+<title>Spotify Portable</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="bg" aria-hidden="true">
+  <div id="bgImg"></div>
+  <div id="bgShade"></div>
+</div>
+
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.4v7.2l5.6-3.6z" fill="currentColor" stroke="none"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-name">Spotify Portable</div>
+        <div class="brand-sub">Studio Android · <span id="verLabel">1.0</span></div>
+      </div>
+    </div>
+    <button id="spPill" class="pill" type="button"><span class="pill-dot"></span><span id="spPillText">Connecter Spotify</span></button>
+  </header>
+
+  <main id="views">
+
+    <section class="view active" id="view-now" data-view="now">
+      <div id="accessCard" class="glass access-card hidden">
+        <div class="access-ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.6 2H4.4L6 16z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>
+        </div>
+        <div class="access-txt"><strong>Connectez Spotify</strong><span>Autorisez l'accès aux notifications pour voir le morceau en cours et ses paroles.</span></div>
+        <button id="btnAccess" class="btn accent" type="button">Autoriser</button>
+      </div>
+
+      <article class="glass np-card">
+        <div class="np-top">
+          <div class="np-artwrap">
+            <div id="npArt" class="np-art">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+            </div>
+          </div>
+          <div class="np-meta">
+            <div class="np-chip" id="npChip"><span class="dot"></span><span id="npChipText">Spotify</span></div>
+            <h1 id="npTitle" class="np-title">Rien en lecture</h1>
+            <div id="npArtist" class="np-artist">Lancez un morceau dans Spotify</div>
+          </div>
+        </div>
+        <div class="np-progress">
+          <span id="npPos" class="time">0:00</span>
+          <input id="npSeek" class="range seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position du morceau">
+          <span id="npDur" class="time">0:00</span>
+        </div>
+        <div class="np-controls">
+          <button id="btnPrev" class="ctl" type="button" aria-label="Morceau précédent">
+            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4.5" y="5.5" width="2.2" height="13" rx="1"/><path d="M19.2 5.9v12.2a1 1 0 0 1-1.54.84l-9.3-6.1a1 1 0 0 1 0-1.68l9.3-6.1a1 1 0 0 1 1.54.84z"/></svg>
+          </button>
+          <button id="btnPlay" class="ctl ctl-main" type="button" aria-label="Lecture / pause">
+            <span id="icPlay"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.52.85l10.2-6.5a1 1 0 0 0 0-1.7L9.52 4.65A1 1 0 0 0 8 5.5z"/></svg></span>
+          </button>
+          <button id="btnNext" class="ctl" type="button" aria-label="Morceau suivant">
+            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="17.3" y="5.5" width="2.2" height="13" rx="1"/><path d="M4.8 5.9v12.2a1 1 0 0 0 1.54.84l9.3-6.1a1 1 0 0 0 0-1.68l-9.3-6.1A1 1 0 0 0 4.8 5.9z"/></svg>
+          </button>
+        </div>
+      </article>
+
+      <article class="glass lyrics-panel">
+        <div class="lyrics-head">
+          <div class="lyrics-title">Paroles</div>
+          <div id="lyricsBadge" class="badge hidden"></div>
+          <button id="btnRefreshLyrics" class="icon-btn" type="button" aria-label="Relancer la recherche des paroles">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+          </button>
+        </div>
+        <div id="lyricsBody" class="lyrics-body"></div>
+      </article>
+    </section>
+
+    <section class="view" id="view-lib" data-view="lib">
+      <div class="lib-head">
+        <div>
+          <div class="view-title">Ma musique</div>
+          <div id="libCount" class="view-sub">0 morceau</div>
+        </div>
+        <button id="btnImport" class="btn accent" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Importer
+        </button>
+      </div>
+      <div class="glass vol-row">
+        <span class="vol-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></svg></span>
+        <input id="volRange" class="range" type="range" min="0" max="100" value="100" step="1" aria-label="Volume">
+        <span id="volVal" class="time">100 %</span>
+      </div>
+      <div id="libEmpty" class="glass empty-lib">
+        <div class="em-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
+        <strong>Votre bibliothèque est vide</strong>
+        <p>Importez des fichiers audio de votre appareil (MP3, FLAC, M4A, OGG…). Spotify Portable lit vos morceaux, affiche leurs pochettes et leurs paroles synchronisées.</p>
+      </div>
+      <div id="trackList" class="track-list"></div>
+    </section>
+
+    <section class="view" id="view-amb" data-view="amb">
+      <div class="amb-head">
+        <div class="view-title">Ambiance</div>
+        <div class="view-sub">Fonds, couleur et matière du verre.</div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-title">Fond d'écran</div>
+        <div id="bgGrid" class="bg-grid"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-title">Couleur d'accent</div>
+        <div class="swatches" id="swatches"></div>
+        <label class="custom-color"><span>Couleur personnalisée</span><input type="color" id="accentPicker" value="#1ed760"></label>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-title">Verre &amp; fond</div>
+        <div class="slider-row">
+          <label for="rGlass">Opacité du verre</label><span id="vGlass">42 %</span>
+          <input id="rGlass" class="range" type="range" min="18" max="88" value="42" step="1">
+        </div>
+        <div class="slider-row">
+          <label for="rBlur">Flou</label><span id="vBlur">16 px</span>
+          <input id="rBlur" class="range" type="range" min="0" max="30" value="16" step="1">
+        </div>
+        <div class="slider-row">
+          <label for="rShade">Assombrissement</label><span id="vShade">42 %</span>
+          <input id="rShade" class="range" type="range" min="0" max="85" value="42" step="1">
+        </div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-title">Options</div>
+        <label class="toggle-row">
+          <div><strong>Fond animé</strong><span>Lent mouvement de la photo</span></div>
+          <input type="checkbox" id="tAnimate" class="switch"><span class="switch-ui"></span>
+        </label>
+        <label class="toggle-row">
+          <div><strong>Recherche de paroles en ligne</strong><span>LRCLIB, QQ Music, NetEase, Lyrics.ovh, Songsear</span></div>
+          <input type="checkbox" id="tOnline" class="switch"><span class="switch-ui"></span>
+        </label>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-title">À propos</div>
+        <p class="about">Spotify Portable Android accompagne Spotify : il lit votre musique locale, récupère le morceau en cours par la notification Spotify et affiche les paroles synchronisées. Les fonds sont ceux du Studio Windows.</p>
+        <div id="aboutInfo" class="about-sub"></div>
+        <button id="btnReset" class="btn ghost" type="button">Réinitialiser l'apparence</button>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="tabbar glass" id="tabbar" aria-label="Navigation">
+    <button class="tab active" data-tab="now" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+      <span>En cours</span>
+    </button>
+    <button class="tab" data-tab="lib" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V5.5l10.5-2v12"/><circle cx="6.4" cy="17.6" r="2.6"/><circle cx="16.9" cy="15.6" r="2.6"/></svg>
+      <span>Ma musique</span>
+    </button>
+    <button class="tab" data-tab="amb" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.2a2.3 2.3 0 0 0 1.6-3.9 2.2 2.2 0 0 1 1.6-3.7H18a3 3 0 0 0 3-3.1A8.9 8.9 0 0 0 12 3z"/><circle cx="7.8" cy="11.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.4" cy="7.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></svg>
+      <span>Ambiance</span>
+    </button>
+  </nav>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -238,7 +238,7 @@ namespace SpotifyPortable
 
     internal static class Launcher
     {
-        public const string AppVersion = "1.5.0";
+        public const string AppVersion = "1.5.1";
         public const string ReferenceSpaName = "xpui.portable.spa";
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]

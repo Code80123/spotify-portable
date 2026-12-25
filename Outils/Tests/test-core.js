@@ -516,6 +516,15 @@ eq(core.lyricsLineAt(L3, null), -1, 'ligne active : position nulle -> -1');
 eq(core.lyricsLineAt(L3, NaN), -1, 'ligne active : position NaN -> -1');
 eq(core.lyricsTrackKey({ title: '  Get Lucky ', artist: 'Daft Punk' }), 'get lucky|daft punk', 'clé de morceau : titre + artiste normalisés');
 eq(core.lyricsTrackKey(null), '|', 'clé de morceau : morceau absent -> "|"');
+eq(core.lyricsSourceName('lrclib', false), 'LRCLIB', 'source paroles : LRCLIB');
+eq(core.lyricsSourceName('lrclib', true), 'LRCLIB · cache', 'source paroles : LRCLIB en cache');
+eq(core.lyricsSourceName('qqmusic', false), 'QQ Music', 'source paroles : secours QQ Music');
+eq(core.lyricsSourceName('netease', true), 'NetEase · cache', 'source paroles : secours NetEase en cache');
+eq(core.lyricsSourceName('lyricsovh', false), 'Lyrics.ovh', 'source paroles : secours Lyrics.ovh');
+eq(core.lyricsSourceName('songsear', false), 'Songsear', 'source paroles : secours Songsear');
+eq(core.lyricsSourceName('fichier', true), 'fichier local', 'source paroles : fichier local');
+eq(core.lyricsSourceName('tags', false), 'tags du fichier', 'source paroles : tags du fichier');
+eq(core.lyricsSourceName('inconnue', false), 'inconnue', 'source paroles : source inconnue conservée');
 
 console.log(passed + ' test(s) réussi(s), ' + failed + ' échec(s).');
 process.exit(failed ? 1 : 0);

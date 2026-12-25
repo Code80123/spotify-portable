@@ -1,5 +1,28 @@
 # Journal des modifications - Spotify Portable
 
+## Version 1.5.1 - 22 décembre 2026 (Studio)
+
+### Paroles : secours automatiques gratuits quand LRCLIB ne trouve rien
+- **Chaîne de recherche automatique** : fichier importé -> tags du fichier -> LRCLIB -> si introuvable,
+  sources libres sans clé interrogées en parallèle : **QQ Music** (LRC synchronisé), **NetEase** (LRC
+  synchronisé), **Lyrics.ovh** (texte simple), **Songsear** (texte simple). La première source qui
+  répond avec une correspondance valide gagne (QQ Music > NetEase > Lyrics.ovh > Songsear).
+- **Correspondance intelligente** : titre normalisé (mentions entre parenthèses et suffixe « - … »
+  ignorés), artiste principal ou tous ses mots présents, durée à ±2,5 s privilégiée ; un candidat sans
+  correspondance titre + artiste est rejeté (pas de paroles d'un autre artiste). Le matching LRCLIB
+  applique les mêmes règles. Délai borné : les sources de secours tournent en parallèle (~5 s max si
+  tout échoue).
+- **Cache** : `Data\Lyrics\cache.json` mémorise désormais la source (`lrclib`, `qqmusic`, `netease`,
+  `lyricsovh`, `songsear`, `auto`) ; les anciennes entrées sans source restent lues comme LRCLIB.
+  Réponse `GET /lyrics` : `source` renvoie la source réelle ; `reason: "notfound"` après échec de toute
+  la chaîne, `reason: "offline"` seulement si aucune source n'est joignable.
+- **Interface** : libellé « Rechercher les paroles en ligne (LRCLIB + secours auto) », badge de source
+  dans le panneau (LRCLIB, QQ Music, NetEase, Lyrics.ovh, Songsear, avec « · cache »), messages
+  « introuvables » et « hors ligne » adaptés, délai client porté à 25 s, nouveautés À propos mises à jour.
+- **Versions** : lanceur 1.5.1, serveur local 1.5.1 (`AssemblyInfo.cs`, `ServerVersion`), interface 1.5.
+- **Tests** : `test-core.js` 326/326 (dont 9 tests de libellés de source) ; `test-live-v15.py` complété
+  (libellé de l'option, secours « 99 » de TizzyT trouvé et mis en cache, introuvable après chaîne).
+
 ## Version 1.5.0 - 22 décembre 2026 (Studio)
 
 ### Paroles, barre « Ma musique » plate, anti-pause Discord et mises à jour GitHub

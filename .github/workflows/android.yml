@@ -1,0 +1,46 @@
+name: Android (APK)
+
+on:
+  push:
+    paths:
+      - 'Android/**'
+      - 'Personnalisation/Fonds/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Installer la plateforme Android 34
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compiler l'APK de release
+        working-directory: Android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Vérifier la signature de l'APK
+        working-directory: Android
+        run: |
+          ls -lh app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+
+      - name: Publier l'APK en artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpotifyPortable-Android-1.1.0
+          path: Android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

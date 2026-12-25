@@ -1,4 +1,4 @@
-SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5)
+SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5.1)
 ======================================================
 
 1) LANCER
@@ -50,7 +50,7 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5)
      défaut) relance automatiquement Spotify s'il est mis en pause pendant qu'un vocal Discord
      utilise le micro (compteur de reprises). Une pause volontaire au clic reste respectée.
      « Paroles » : bouton « Afficher les paroles » et option « Rechercher les paroles en ligne
-     (LRCLIB) » (activée par défaut ; voir section 3 et le paragraphe Paroles ci-dessous).
+     (LRCLIB + secours auto) » (activée par défaut ; voir section 3 et le paragraphe Paroles ci-dessous).
      « Récap de l'année » : boutons Wrapped et Top Titres.
      « Entretien » : « Vider le cache » (avec confirmation ; caches web et graphiques uniquement,
      sans toucher aux réglages, préréglages, à la session ni à Data\LocalMusic) et « Ouvrir le
@@ -132,15 +132,20 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5)
      1) fichier importé pour un morceau local (bouton d'import du panneau, fichier .lrc ou .txt
         enregistré dans Data\LocalMusic\lyrics\<id>.lrc) ;
      2) paroles intégrées aux tags du fichier (ID3 USLT, MP4 ©lyr, FLAC LYRICS) ;
-     3) LRCLIB (https://lrclib.net) si l'option « Rechercher les paroles en ligne (LRCLIB) » de
-        l'onglet Outils est cochée (activée par défaut) ; les résultats sont mis en cache 30 jours
-        (24 h pour les morceaux introuvables) dans Data\Lyrics\cache.json.
+     3) LRCLIB (https://lrclib.net) si l'option « Rechercher les paroles en ligne (LRCLIB + secours
+        auto) » de l'onglet Outils est cochée (activée par défaut) ; si LRCLIB ne trouve rien, une
+        recherche automatique de secours interroge en parallèle des sources libres sans clé : QQ Music,
+        NetEase, Lyrics.ovh et Songsear (titre, artiste et durée vérifiés pour éviter les mauvaises
+        correspondances ; la source utilisée est affichée dans le panneau). Les résultats sont mis en
+        cache 30 jours avec leur source (24 h pour les morceaux introuvables) dans
+        Data\Lyrics\cache.json.
      Les paroles synchronisées (.lrc) surlignent la ligne active au fil de la lecture ; pour le
      lecteur local, un clic sur une ligne déplace la lecture à cet instant. Le bouton « Paroles »
      natif de Spotify reste disponible à côté. Sans connexion, décoche l'option en ligne : seules
      les paroles locales (fichier ou tags) sont alors utilisées.
    - STOCKAGE : Data\LocalMusic\files (morceaux), covers (pochettes), cache (MP3 de lecture),
-     lyrics (paroles importées), library.json (index) ; Data\Lyrics (cache LRCLIB). Les playlists et
+     lyrics (paroles importées), library.json (index) ; Data\Lyrics (cache des paroles et de leur
+     source). Les playlists et
      préférences du lecteur sont dans le stockage local de Spotify
      (sp_portable_local_playlists_v1, sp_portable_local_player_v1).
    - SANS RÉSEAU : l'import de fichiers, le lecteur et les paroles locales fonctionnent hors ligne ;
@@ -177,9 +182,10 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5)
    - Le serveur « Ma musique » écoute uniquement sur 127.0.0.1 (loopback), avec un jeton aléatoire
      régénéré à chaque démarrage (config.js / Data\LocalMusic\server.json) ; il n'est pas accessible
      depuis le réseau. Les seuls accès Internet sont ceux que tu demandes ou ceux des mises à jour :
-     téléchargement d'une URL/Recherche YouTube via yt-dlp, recherche de paroles sur LRCLIB
-     (https://lrclib.net : titre, artiste et durée du morceau en cours, uniquement si l'option
-     « Rechercher les paroles en ligne » est cochée) et vérification de la dernière version GitHub
+     téléchargement d'une URL/Recherche YouTube via yt-dlp, recherche de paroles (LRCLIB
+     https://lrclib.net et, en secours automatique, QQ Music, NetEase, Lyrics.ovh et Songsear :
+     titre, artiste et durée du morceau en cours, uniquement si l'option « Rechercher les paroles en
+     ligne » est cochée) et vérification de la dernière version GitHub
      (Code80123/spotify-portable).
    - Session Spotify : Data\Roaming\Spotify\prefs (et Users\) contient la session (jeton de connexion).
      Ne partage pas ton dossier Data tel quel ; pour repartir d'une session vierge, utilise « --fresh ».
@@ -194,7 +200,7 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5)
                       conversion de lecture) — voir Bin\LISEZMOI-Bin.txt
    Data\              profil, préférences, cache et portable.ini (réglages)
                       Data\LocalMusic\ : bibliothèque « Ma musique » (files, covers, cache, lyrics)
-                      Data\Lyrics\ : cache des paroles LRCLIB (cache.json)
+                      Data\Lyrics\ : cache des paroles (cache.json, source incluse)
    Personnalisation\  portable.css, portable.js et Fonds\ (les 18 photos intégrées)
    Outils\            Source\ (Launcher.cs, MediaServer.cs, AssemblyInfo.cs, PortableHook.c, icônes),
                       Tests\ (tests automatiques), Backups\ (sauvegardes),
@@ -216,9 +222,10 @@ SPOTIFY PORTABLE — mode d'emploi (Studio · version 1.5)
      Outils\Backups\, et au besoin App\Apps\xpui.spa par Outils\Backups\xpui.avant-portable.spa
      (Spotify fermé). Les données de Data\LocalMusic restent lisibles telles quelles.
    - Paroles introuvables : vérifie la connexion et que l'option « Rechercher les paroles en ligne
-     (LRCLIB) » est cochée dans l'onglet Outils ; pour un morceau de « Ma musique », importe un
-     fichier .lrc ou .txt depuis le panneau Paroles (bouton en haut à droite). L'icône « Rechercher
-     à nouveau » relance la recherche. Le bouton « Paroles » natif de Spotify reste disponible.
+     (LRCLIB + secours auto) » est cochée dans l'onglet Outils ; pour un morceau de « Ma musique »,
+     importe un fichier .lrc ou .txt depuis le panneau Paroles (bouton en haut à droite). L'icône
+     « Rechercher à nouveau » relance toute la recherche (LRCLIB puis secours). Le bouton « Paroles »
+     natif de Spotify reste disponible.
    - Bannière d'auto-réparation ou « Mettre à jour » : la réparation est automatique (détail dans
      Data\logs\launcher.log) ; la mise à jour ouvre la page GitHub de la nouvelle version.
    - Tests automatiques (logique de l'interface, sans lancer Spotify) : Outils\Tests\Lancer les tests.cmd

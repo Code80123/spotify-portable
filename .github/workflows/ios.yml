@@ -28,7 +28,15 @@ jobs:
         run: bash iOS/sync-assets.sh
 
       - name: Installer XcodeGen
-        run: brew install xcodegen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          find "$RUNNER_TEMP/xcodegen" -maxdepth 3 | head -n 20
+          BIN="$(find "$RUNNER_TEMP/xcodegen" -name xcodegen -type f | head -n 1)"
+          test -n "$BIN"
+          chmod +x "$BIN"
+          echo "$(dirname "$BIN")" >> "$GITHUB_PATH"
+          "$BIN" --version
 
       - name: Générer le projet Xcode
         working-directory: iOS
